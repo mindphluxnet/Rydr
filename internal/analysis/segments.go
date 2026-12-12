@@ -123,7 +123,8 @@ func FindPasses(seg []geo.Point, length float64, s *store.Streams) []Pass {
 				break
 			}
 		}
-		if e < 0 || !follows(q, tr[a:e+1], func(x pt) [2]float64 { return x.p }) {
+		if e < 0 || !follows(q, tr[a:e+1], func(x pt) [2]float64 { return x.p }) ||
+			!forward(q, tr[a:e+1], func(x pt) [2]float64 { return x.p }) {
 			k = a + 1
 			// skip the rest of this approach to the start
 			for k < len(tr) && dist(tr[k].p, first) <= segNear {
@@ -162,6 +163,32 @@ func follows[T any](q [][2]float64, part []T, xy func(T) [2]float64) bool {
 		}
 	}
 	return true
+}
+
+// forward reports whether the track part runs the segment's way: the points
+// of its first third lie, on average, before those of its last third. A
+// segment counts in the direction it was marked only (a climb is no descent).
+func forward[T any](q [][2]float64, part []T, xy func(T) [2]float64) bool {
+	n := len(part)
+	if n < 3 || len(q) < 2 {
+		return true
+	}
+	nearest := func(p [2]float64) int {
+		best, bd := 0, math.Inf(1)
+		for k := range q {
+			if d := dist(p, q[k]); d < bd {
+				best, bd = k, d
+			}
+		}
+		return best
+	}
+	third := n / 3
+	var early, late float64
+	for i := 0; i < third; i++ {
+		early += float64(nearest(xy(part[i])))
+		late += float64(nearest(xy(part[n-1-i])))
+	}
+	return late > early
 }
 
 // timeMean is the time-weighted mean of v between samples from and to.
