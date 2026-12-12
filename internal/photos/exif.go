@@ -18,8 +18,13 @@ type Exif struct {
 // ReadExif extracts orientation, capture time and GPS position from a JPEG.
 // Anything malformed is ignored; the zero value plus NaN positions comes back.
 func ReadExif(jpeg []byte) Exif {
+	return readTIFF(findExif(jpeg))
+}
+
+// readTIFF reads the values from an Exif TIFF block (as in a JPEG's APP1
+// segment or a HEIC's Exif item).
+func readTIFF(tiff []byte) Exif {
 	e := Exif{Lat: math.NaN(), Lon: math.NaN()}
-	tiff := findExif(jpeg)
 	if len(tiff) < 8 {
 		return e
 	}

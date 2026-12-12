@@ -15,7 +15,7 @@
     {{if $a.FilePath}}{{if .Parts}}<a class="button" href="/activities/{{$a.ID}}/original">{{tf "Original file %d" 1}}</a>{{range .Parts}}
     <a class="button" href="/activities/{{$a.ID}}/original?part={{.Index}}">{{tf "Original file %d" (inc .Index)}}</a>{{end}}{{else}}<a class="button" href="/activities/{{$a.ID}}/original">{{t "Original file"}}</a>{{end}}{{end}}
     <form id="photo-upload" class="inline" data-url="/activities/{{$a.ID}}/photos" data-l-busy="{{t "Uploading photo %d of %d…"}}" data-l-err="{{t "failed"}}">
-      <input type="file" id="photo-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <input type="file" id="photo-files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple hidden>
       <label for="photo-files" class="button">{{t "Add photos"}}</label>
     </form>
   </div>

@@ -153,8 +153,7 @@ var de = map[string]string{
 	"Close":                     "Schließen",
 	"Previous":                  "Zurück",
 	"Next":                      "Weiter",
-	"HEIC photos are not supported yet. Please upload JPEG.": "HEIC-Fotos gehen noch nicht. Bitte als JPEG hochladen.",
-	"This is not a JPEG, PNG or WebP image.":                 "Das ist kein JPEG-, PNG- oder WebP-Bild.",
+	"This is not a JPEG, PNG, WebP or HEIC image.": "Das ist kein Bild im Format JPEG, PNG, WebP oder HEIC.",
 
 	// Strava import
 	"Strava import": "Strava-Import",

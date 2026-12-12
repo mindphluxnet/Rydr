@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"image"
 	"image/jpeg"
 	_ "image/png" // decoder registration
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gen2brain/h265/heic"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // decoder registration
 
@@ -29,11 +31,8 @@ const (
 	Thumb = 480
 )
 
-// ErrHEIC is returned for HEIC/HEIF images, which Go cannot decode.
-var ErrHEIC = errors.New("HEIC images are not supported; please upload JPEG (most phones can switch the camera format)")
-
-// ErrNotImage is returned for files that are not JPEG, PNG or WebP.
-var ErrNotImage = errors.New("not a JPEG, PNG or WebP image")
+// ErrNotImage is returned for files that are not JPEG, PNG, WebP or HEIC.
+var ErrNotImage = errors.New("not a JPEG, PNG, WebP or HEIC image")
 
 // MaxSize limits photo uploads.
 const MaxSize = 40 << 20
@@ -70,13 +69,9 @@ func (s *Service) Add(ctx context.Context, a *store.Activity, data []byte, capti
 	if err != nil {
 		return nil, false, err
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, ex, err := decode(data, ext)
 	if err != nil {
 		return nil, false, err
-	}
-	ex := Exif{Lat: math.NaN(), Lon: math.NaN()}
-	if ext == ".jpg" {
-		ex = ReadExif(data)
 	}
 
 	p = &store.Photo{ActivityID: a.ID, Hash: hash, Caption: strings.TrimSpace(caption), Lat: ex.Lat, Lon: ex.Lon}
@@ -160,9 +155,33 @@ func kind(b []byte) (string, error) {
 	case len(b) > 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP":
 		return ".webp", nil
 	case len(b) > 12 && string(b[4:8]) == "ftyp" && strings.Contains("heic heix hevc heim heis mif1 msf1", string(b[8:12])):
-		return "", ErrHEIC
+		return ".heic", nil
 	}
 	return "", ErrNotImage
+}
+
+// decode reads the image and its EXIF values. The result is not yet turned
+// upright: Exif.Orientation says how.
+func decode(data []byte, ext string) (image.Image, Exif, error) {
+	ex := Exif{Lat: math.NaN(), Lon: math.NaN()}
+	switch ext {
+	case ".heic":
+		// HEIF turns the picture with its own properties (irot, imir), which the
+		// decoder applies; an Exif orientation is only a copy of them.
+		img, err := heic.Decode(bytes.NewReader(data), heic.Options{AutoRotate: true})
+		if err != nil {
+			return nil, ex, fmt.Errorf("%w: %w", ErrNotImage, err)
+		}
+		if tiff, err := heic.RawExif(bytes.NewReader(data)); err == nil {
+			ex = readTIFF(tiff)
+		}
+		ex.Orientation = 0
+		return img, ex, nil
+	case ".jpg":
+		ex = ReadExif(data)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	return img, ex, err
 }
 
 // placeByTime finds where the activity was when the photo was taken.

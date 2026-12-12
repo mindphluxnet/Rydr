@@ -84,10 +84,8 @@ func (s *Server) photoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	p, dup, err := s.photos.Add(r.Context(), a, data, r.FormValue("caption"))
 	switch {
-	case errors.Is(err, photos.ErrHEIC):
-		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: i18n.T(lang, "HEIC photos are not supported yet. Please upload JPEG.")})
 	case errors.Is(err, photos.ErrNotImage):
-		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: i18n.T(lang, "This is not a JPEG, PNG or WebP image.")})
+		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: i18n.T(lang, "This is not a JPEG, PNG, WebP or HEIC image.")})
 	case err != nil:
 		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: err.Error()})
 	default:

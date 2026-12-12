@@ -4,20 +4,23 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"math"
 	"os"
+	"path"
 	"testing"
 	"time"
+
+	"github.com/gen2brain/h265/heic"
 
 	"rydr/internal/store"
 )
 
-// exifJPEG builds a JPEG of w×h pixels (left half red, right half blue) with an
-// EXIF block: orientation, DateTimeOriginal, OffsetTimeOriginal and GPS.
-func exifJPEG(t *testing.T, w, h, orientation int, date, offset string, lat, lon float64) []byte {
+// testImage is w×h pixels, the left half red, the right half blue.
+func testImage(w, h int) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
@@ -28,11 +31,32 @@ func exifJPEG(t *testing.T, w, h, orientation int, date, offset string, lat, lon
 			img.Set(x, y, c)
 		}
 	}
+	return img
+}
+
+// exifJPEG builds a JPEG of testImage with an EXIF block (see exifTIFF).
+func exifJPEG(t *testing.T, w, h, orientation int, date, offset string, lat, lon float64) []byte {
 	var enc bytes.Buffer
-	if err := jpeg.Encode(&enc, img, nil); err != nil {
+	if err := jpeg.Encode(&enc, testImage(w, h), nil); err != nil {
 		t.Fatal(err)
 	}
+	app1 := append([]byte("Exif\x00\x00"), exifTIFF(orientation, date, offset, lat, lon)...)
+	out := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
+	out = append(out, app1...)
+	return append(out, enc.Bytes()[2:]...)
+}
 
+// exifHEIC builds a HEIC of testImage with an Exif item (see exifTIFF).
+func exifHEIC(t *testing.T, w, h, orientation int, date, offset string, lat, lon float64) []byte {
+	var enc bytes.Buffer
+	if err := heic.Encode(&enc, testImage(w, h), heic.EncodeOptions{Quality: 80, Exif: exifTIFF(orientation, date, offset, lat, lon)}); err != nil {
+		t.Fatal(err)
+	}
+	return enc.Bytes()
+}
+
+// exifTIFF is an EXIF block: orientation, DateTimeOriginal, OffsetTimeOriginal and GPS.
+func exifTIFF(orientation int, date, offset string, lat, lon float64) []byte {
 	// TIFF, little endian. Layout: header(8) IFD0 at 8, Exif IFD, GPS IFD, then data.
 	type ent struct {
 		tag, typ uint16
@@ -58,7 +82,6 @@ func exifJPEG(t *testing.T, w, h, orientation int, date, offset string, lat, lon
 	long := func(v int) []byte { b := make([]byte, 4); le.PutUint32(b, uint32(v)); return b }
 	ascii := func(s string) []byte { return append([]byte(s), 0) }
 
-	var tiff []byte
 	var layout func(ifds [][]ent) []byte
 	layout = func(ifds [][]ent) []byte {
 		// compute offsets: IFDs back to back, data after all IFDs
@@ -105,15 +128,11 @@ func exifJPEG(t *testing.T, w, h, orientation int, date, offset string, lat, lon
 	if lon < 0 {
 		lonRef = "W"
 	}
-	tiff = layout([][]ent{
+	return layout([][]ent{
 		{{0x0112, 3, 1, short(orientation)}, {0x8769, 4, 1, nil}, {0x8825, 4, 1, nil}},
 		{{0x9003, 2, uint32(len(date) + 1), ascii(date)}, {0x9011, 2, uint32(len(offset) + 1), ascii(offset)}},
 		{{1, 2, 2, ascii(latRef)}, {2, 5, 3, dms(lat)}, {3, 2, 2, ascii(lonRef)}, {4, 5, 3, dms(lon)}},
 	})
-	app1 := append([]byte("Exif\x00\x00"), tiff...)
-	out := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
-	out = append(out, app1...)
-	return append(out, enc.Bytes()[2:]...)
 }
 
 func TestReadExif(t *testing.T) {
@@ -172,13 +191,56 @@ func TestAddPhoto(t *testing.T) {
 	if _, dup, _ := svc.Add(ctx, a, data, ""); !dup {
 		t.Error("same photo added twice")
 	}
-	if _, _, err := svc.Add(ctx, a, []byte("\x00\x00\x00\x18ftypheic...."), ""); err != ErrHEIC {
-		t.Errorf("heic: %v", err)
+	if _, _, err := svc.Add(ctx, a, []byte("\x00\x00\x00\x18ftypheic...."), ""); !errors.Is(err, ErrNotImage) {
+		t.Errorf("broken heic: %v", err)
 	}
 	if err := svc.Delete(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(st.Path(Variant(p.FilePath, Thumb))); !os.IsNotExist(err) {
 		t.Error("thumbnail not removed")
+	}
+}
+
+func TestAddHEIC(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	a := &store.Activity{Start: time.Date(2026, 6, 1, 16, 0, 0, 0, time.UTC), UTCOffset: 7200, Sport: "Ride", Name: "x", Source: "test"}
+	a.Summary.ElapsedTime = 3600
+	if _, err := st.InsertActivity(ctx, a, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	svc := &Service{Store: st}
+	// The Exif orientation of a HEIC only repeats the container's own: the
+	// picture must not be turned by it.
+	data := exifHEIC(t, 640, 320, 6, "2026:06:01 18:30:05", "+02:00", 52.0123, 8.5)
+	p, _, err := svc.Add(ctx, a, data, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Width != 640 || p.Height != 320 || !p.HasPos() || math.Abs(p.Lat-52.0123) > 1e-4 {
+		t.Fatalf("%+v", p)
+	}
+	if !p.TakenAt.Equal(time.Date(2026, 6, 1, 16, 30, 5, 0, time.UTC)) {
+		t.Errorf("taken %v", p.TakenAt)
+	}
+	if path.Ext(p.FilePath) != ".heic" {
+		t.Errorf("original stored as %s", p.FilePath)
+	}
+	f, _ := os.Open(st.Path(Variant(p.FilePath, Thumb)))
+	img, err := jpeg.Decode(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 480 || b.Dy() != 240 {
+		t.Fatalf("thumbnail %v", b)
+	}
+	if r, _, bl, _ := img.At(60, 120).RGBA(); r < bl {
+		t.Error("left is not red")
 	}
 }
