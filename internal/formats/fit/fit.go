@@ -82,14 +82,21 @@ type decoder struct {
 	sessions int
 }
 
+// Errors a FIT file can fail with.
+var (
+	ErrNotFIT     = errors.New("fit: not a FIT file")
+	ErrDamaged    = errors.New("fit: damaged file")
+	ErrNoActivity = errors.New("fit: no activity data in file")
+)
+
 // file reads one FIT file (header, records, CRC) and returns its length.
 func (d *decoder) file(b []byte) (int, error) {
 	if len(b) < 12 {
-		return 0, errors.New("fit: file too short")
+		return 0, ErrNotFIT
 	}
 	hlen := int(b[0])
 	if hlen < 12 || len(b) < hlen || string(b[8:12]) != ".FIT" {
-		return 0, errors.New("fit: not a FIT file")
+		return 0, ErrNotFIT
 	}
 	size := int(binary.LittleEndian.Uint32(b[4:8]))
 	end := hlen + size
@@ -135,7 +142,7 @@ func (d *decoder) file(b []byte) (int, error) {
 
 func (d *decoder) definition(b []byte, local byte, dev bool) (int, error) {
 	if len(b) < 5 {
-		return 0, errors.New("fit: truncated definition")
+		return 0, fmt.Errorf("%w: truncated definition", ErrDamaged)
 	}
 	def := &definition{big: b[1] == 1}
 	if def.big {
@@ -146,7 +153,7 @@ func (d *decoder) definition(b []byte, local byte, dev bool) (int, error) {
 	nf := int(b[4])
 	p := 5
 	if len(b) < p+3*nf {
-		return 0, errors.New("fit: truncated definition")
+		return 0, fmt.Errorf("%w: truncated definition", ErrDamaged)
 	}
 	for i := 0; i < nf; i++ {
 		def.fields = append(def.fields, fieldDef{b[p], b[p+1], b[p+2]})
@@ -154,12 +161,12 @@ func (d *decoder) definition(b []byte, local byte, dev bool) (int, error) {
 	}
 	if dev {
 		if len(b) < p+1 {
-			return 0, errors.New("fit: truncated definition")
+			return 0, fmt.Errorf("%w: truncated definition", ErrDamaged)
 		}
 		nd := int(b[p])
 		p++
 		if len(b) < p+3*nd {
-			return 0, errors.New("fit: truncated definition")
+			return 0, fmt.Errorf("%w: truncated definition", ErrDamaged)
 		}
 		for i := 0; i < nd; i++ {
 			def.devBytes += int(b[p+1])
@@ -173,13 +180,13 @@ func (d *decoder) definition(b []byte, local byte, dev bool) (int, error) {
 func (d *decoder) data(b []byte, local byte, ts uint32) (int, error) {
 	def := d.defs[local]
 	if def == nil {
-		return 0, fmt.Errorf("fit: data for undefined local message %d", local)
+		return 0, fmt.Errorf("%w: data for undefined local message %d", ErrDamaged, local)
 	}
 	m := message{num: def.global, values: map[byte]float64{}}
 	p := 0
 	for _, f := range def.fields {
 		if len(b) < p+int(f.size) {
-			return 0, errors.New("fit: truncated data message")
+			return 0, fmt.Errorf("%w: truncated data message", ErrDamaged)
 		}
 		raw := b[p : p+int(f.size)]
 		p += int(f.size)
@@ -193,7 +200,7 @@ func (d *decoder) data(b []byte, local byte, ts uint32) (int, error) {
 		m.values[f.num] = decodeNumber(raw, f.base, def.big)
 	}
 	if len(b) < p+def.devBytes {
-		return 0, errors.New("fit: truncated developer data")
+		return 0, fmt.Errorf("%w: truncated developer data", ErrDamaged)
 	}
 	p += def.devBytes
 	if v, ok := m.values[253]; ok && !math.IsNaN(v) {

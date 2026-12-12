@@ -14,6 +14,12 @@ import (
 	"rydr/internal/track"
 )
 
+// Errors a GPX file can fail with.
+var (
+	ErrNoPoints = errors.New("gpx: no track points")
+	ErrNoTimes  = errors.New("gpx: track has no timestamps (a planned route, not an activity)")
+)
+
 // Decode parses a GPX file. Track points are used; without any, route points.
 func Decode(data []byte) (*track.Activity, error) {
 	dec := xml.NewDecoder(bytes.NewReader(bytes.TrimLeft(data, " \t\r\n\ufeff")))
@@ -86,7 +92,7 @@ func Decode(data []byte) (*track.Activity, error) {
 		pts = rte
 	}
 	if len(pts) == 0 {
-		return nil, errors.New("gpx: no track points")
+		return nil, ErrNoPoints
 	}
 	// Drop points without a time if others have one (routes may have none at all).
 	timed := 0
@@ -96,7 +102,7 @@ func Decode(data []byte) (*track.Activity, error) {
 		}
 	}
 	if timed == 0 {
-		return nil, errors.New("gpx: track has no timestamps (a planned route, not an activity)")
+		return nil, ErrNoTimes
 	}
 	for _, p := range pts {
 		if !p.Time.IsZero() {

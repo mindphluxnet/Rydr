@@ -14,6 +14,9 @@ import (
 	"rydr/internal/track"
 )
 
+// ErrNoPoints: the file has no track points.
+var ErrNoPoints = errors.New("tcx: no track points")
+
 // Decode parses the first activity of a TCX file.
 func Decode(data []byte) (*track.Activity, error) {
 	dec := xml.NewDecoder(bytes.NewReader(bytes.TrimLeft(data, " \t\r\n\ufeff")))
@@ -113,7 +116,7 @@ func Decode(data []byte) (*track.Activity, error) {
 		}
 	}
 	if len(a.Samples) == 0 {
-		return nil, errors.New("tcx: no track points")
+		return nil, ErrNoPoints
 	}
 	switch sport {
 	case "Running":

@@ -1,7 +1,6 @@
 package fit
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"unicode"
@@ -96,7 +95,7 @@ func add(dst *float64, v float64) {
 func (d *decoder) finish() (*track.Activity, error) {
 	a := d.act
 	if len(a.Samples) == 0 && math.IsNaN(a.Totals.Elapsed) {
-		return nil, errors.New("fit: no activity data in file")
+		return nil, ErrNoActivity
 	}
 	a.Sport, a.Trainer = sportType(d.sport, d.subSport)
 	a.Device = deviceName(d.manuf, d.product, d.prodName)

@@ -98,7 +98,7 @@ func (im *Importer) Run(ctx context.Context, zipPath string, report func(Progres
 		a, err := im.one(ctx, row, files, &p)
 		if err != nil {
 			p.Failed++
-			p.addError(row, err)
+			p.addError(row, errors.New(ingest.ErrorText(im.Lang, err)))
 		} else if a != nil {
 			im.addPhotos(ctx, a, row, files, captions, &p)
 			if ok, err := bk.assign(ctx, a, row.Gear); err != nil {

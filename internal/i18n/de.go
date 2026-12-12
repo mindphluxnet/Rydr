@@ -85,6 +85,12 @@ var de = map[string]string{
 	"The file is too large.": "Die Datei ist zu groß.",
 	"No file received.":      "Keine Datei angekommen.",
 	"Unknown file format. Rydr reads FIT, GPX and TCX (also gzip-compressed).": "Unbekanntes Dateiformat. Rydr liest FIT, GPX und TCX (auch gzip-komprimiert).",
+	"The compressed file is damaged.":                                          "Die komprimierte Datei ist beschädigt.",
+	"This is not a FIT file.":                                                  "Das ist keine FIT-Datei.",
+	"The FIT file is damaged.":                                                 "Die FIT-Datei ist beschädigt.",
+	"The file contains no activity.":                                           "Die Datei enthält keine Aktivität.",
+	"The file contains no track points.":                                       "Die Datei enthält keine Streckenpunkte.",
+	"The track has no times: it is a planned route, not an activity.":          "Die Spur hat keine Zeiten: Das ist eine geplante Route, keine Aktivität.",
 
 	// activity
 	"Distance":         "Strecke",

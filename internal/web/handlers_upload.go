@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 
-	"rydr/internal/formats"
 	"rydr/internal/i18n"
 	"rydr/internal/ingest"
 )
@@ -49,12 +48,8 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.ingest.Import(r.Context(), data, ingest.Options{FileName: hdr.Filename, Source: "upload", Lang: lang})
 	if err != nil {
-		msg := err.Error()
-		if errors.Is(err, formats.ErrUnknownFormat) {
-			msg = i18n.T(lang, "Unknown file format. Rydr reads FIT, GPX and TCX (also gzip-compressed).")
-		}
 		log.Printf("upload %q: %v", hdr.Filename, err)
-		reply(http.StatusUnprocessableEntity, uploadResult{Error: msg})
+		reply(http.StatusUnprocessableEntity, uploadResult{Error: ingest.ErrorText(lang, err)})
 		return
 	}
 	out := uploadResult{ID: res.ID, Duplicate: res.Duplicate}

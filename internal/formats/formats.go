@@ -18,6 +18,12 @@ import (
 // MaxFileSize limits decompressed activity files (a long ride is a few MB).
 const MaxFileSize = 64 << 20
 
+// ErrTooLarge: the (unpacked) file exceeds MaxFileSize.
+var ErrTooLarge = errors.New("file too large")
+
+// ErrDecompress: a .gz file that cannot be unpacked.
+var ErrDecompress = errors.New("decompress")
+
 // ErrUnknownFormat is returned for files that are neither FIT, GPX nor TCX.
 var ErrUnknownFormat = errors.New("unknown file format (expected FIT, GPX or TCX)")
 
@@ -35,7 +41,7 @@ func Unpack(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	if len(out) > MaxFileSize {
-		return nil, errors.New("file too large")
+		return nil, ErrTooLarge
 	}
 	return out, nil
 }
@@ -67,7 +73,7 @@ func Detect(data []byte, hint string) string {
 func Decode(data []byte, hint string) (*track.Activity, string, []byte, error) {
 	raw, err := Unpack(data)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("decompress: %w", err)
+		return nil, "", nil, fmt.Errorf("%w: %w", ErrDecompress, err)
 	}
 	format := Detect(raw, hint)
 	var a *track.Activity
