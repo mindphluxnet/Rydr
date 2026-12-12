@@ -104,6 +104,13 @@ func TestProgressAndBests(t *testing.T) {
 			t.Error("dashboard lacks new bests")
 		}
 	}
+	// the rides were outdoors: the indoor filter finds none of them
+	if _, body := get(t, c, ts.URL+"/progress?place=outdoor"); !strings.Contains(body, "Power curve") || !strings.Contains(body, "Best times: cycling") {
+		t.Error("outdoor progress lacks the rides")
+	}
+	if _, body := get(t, c, ts.URL+"/progress?place=indoor"); !strings.Contains(body, "No activities of this kind yet.") {
+		t.Error("indoor progress shows outdoor rides")
+	}
 
 	// the six rides share one track: a route
 	_, body = get(t, c, ts.URL+"/routes")

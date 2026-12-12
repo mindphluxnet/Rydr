@@ -102,11 +102,12 @@ func (r *Record) Local() time.Time { return r.Start.In(time.FixedZone("", r.UTCO
 
 // Span limits records to activities starting in [From, To); zero values mean
 // no limit. Family limits the sports ("ride", "run", or "" for all); Outdoor
-// leaves out trainer and virtual activities.
+// leaves out trainer and virtual activities, Indoor keeps only them.
 type Span struct {
 	From, To time.Time
 	Family   string
 	Outdoor  bool
+	Indoor   bool
 }
 
 func (sp Span) where() (string, []any) {
@@ -124,6 +125,9 @@ func (sp Span) where() (string, []any) {
 	}
 	if sp.Outdoor {
 		cond += " AND a.trainer = 0 AND a.sport NOT LIKE 'Virtual%'"
+	}
+	if sp.Indoor {
+		cond += " AND (a.trainer = 1 OR a.sport LIKE 'Virtual%')"
 	}
 	return cond, args
 }
@@ -162,10 +166,10 @@ func (s *Store) records(ctx context.Context, q string, args []any) (map[int]Reco
 	return out, rows.Err()
 }
 
-// PowerRecordsByYear returns the power curve of each year (local time) for a
-// family of sports ("" for all).
-func (s *Store) PowerRecordsByYear(ctx context.Context, family string) (map[int]map[int]Record, error) {
-	cond, args := Span{Family: family}.where()
+// PowerRecordsByYear returns the power curve of each year (local time) for the
+// activities of the span (its time bounds included).
+func (s *Store) PowerRecordsByYear(ctx context.Context, sp Span) (map[int]map[int]Record, error) {
+	cond, args := sp.where()
 	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT CAST(strftime('%Y', a.start_time + a.utc_offset, 'unixepoch') AS INTEGER)
 		FROM power_bests b JOIN activities a ON a.id = b.activity_id WHERE 1=1`+cond, args...)
 	if err != nil {
@@ -259,13 +263,11 @@ type Summary struct {
 	Distance, MovingTime, Ascent float64
 }
 
-// Summaries lists all activities of a family (all for ""), oldest first.
-func (s *Store) Summaries(ctx context.Context, family string) ([]Summary, error) {
-	q := "SELECT start_time, utc_offset, sport, COALESCE(distance,0), COALESCE(moving_time, elapsed_time, 0), COALESCE(ascent,0) FROM activities"
-	if c := familyCond(family); c != "" {
-		q += " WHERE " + c
-	}
-	rows, err := s.DB.QueryContext(ctx, q+" ORDER BY start_time")
+// Summaries lists the activities of the span, oldest first.
+func (s *Store) Summaries(ctx context.Context, sp Span) ([]Summary, error) {
+	cond, args := sp.where()
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.start_time, a.utc_offset, a.sport, COALESCE(a.distance,0),
+		COALESCE(a.moving_time, a.elapsed_time, 0), COALESCE(a.ascent,0) FROM activities a WHERE 1=1`+cond+` ORDER BY a.start_time`, args...)
 	if err != nil {
 		return nil, err
 	}

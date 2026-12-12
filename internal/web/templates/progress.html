@@ -3,9 +3,14 @@
 {{with .Data}}
 <div class="titlebar">
   <h1>{{t "Progress"}}</h1>
+  <div class="filter-rows">
   <nav class="filters" aria-label="{{t "Sport"}}">
     {{range .Families}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}
   </nav>
+  <nav class="filters" aria-label="{{t "Where"}}">
+    {{range .Places}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  </div>
 </div>
 
 {{if .Empty}}

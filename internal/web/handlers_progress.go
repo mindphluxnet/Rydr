@@ -63,8 +63,9 @@ type option struct {
 }
 
 type progressData struct {
-	Families, Metrics, Periods []option
-	Family                     string
+	Families, Places, Metrics, Periods []option
+	Family                             string
+	Place                              string // "", "outdoor" or "indoor" (trainer and virtual)
 
 	CurveChart string
 	CurveRows  []curveRow
@@ -103,6 +104,11 @@ type progressData struct {
 	Empty bool
 }
 
+// span selects the activities the filters above the page ask for.
+func (d *progressData) span() store.Span {
+	return store.Span{Family: d.Family, Outdoor: d.Place == "outdoor", Indoor: d.Place == "indoor"}
+}
+
 func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	lang := i18n.FromRequest(r)
@@ -113,6 +119,9 @@ func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 	case "", "ride", "run", "walk":
 	default:
 		d.Family = ""
+	}
+	if d.Place = q.Get("place"); d.Place != "outdoor" && d.Place != "indoor" {
+		d.Place = ""
 	}
 	metric, period, frange := q.Get("m"), q.Get("p"), q.Get("f")
 	if frange != "90" && frange != "all" {
@@ -126,7 +135,7 @@ func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 	}
 	link := func(k, v string) string {
 		u := url.Values{}
-		for _, kv := range [][2]string{{"sport", d.Family}, {"m", metric}, {"p", period}, {"f", frange}} {
+		for _, kv := range [][2]string{{"sport", d.Family}, {"place", d.Place}, {"m", metric}, {"p", period}, {"f", frange}} {
 			if kv[1] != "" {
 				u.Set(kv[0], kv[1])
 			}
@@ -144,6 +153,9 @@ func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 	for _, o := range [][2]string{{"", "All sports"}, {"ride", "Cycling"}, {"run", "Running"}, {"walk", "Walking & hiking"}} {
 		d.Families = append(d.Families, option{o[0], i18n.T(lang, o[1]), o[0] == d.Family, link("sport", o[0])})
 	}
+	for _, o := range [][2]string{{"", "Indoors and outdoors"}, {"outdoor", "Outdoors"}, {"indoor", "Trainer and virtual"}} {
+		d.Places = append(d.Places, option{o[0], i18n.T(lang, o[1]), o[0] == d.Place, link("place", o[0])})
+	}
 	for _, o := range [][2]string{{"distance", "Distance"}, {"time", "Time"}, {"ascent", "Elevation"}, {"count", "Activities"}} {
 		d.Metrics = append(d.Metrics, option{o[0], i18n.T(lang, o[1]), o[0] == metric, link("m", o[0])})
 		if o[0] == metric {
@@ -157,7 +169,7 @@ func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 		d.FitnessRanges = append(d.FitnessRanges, option{o[0], i18n.T(lang, o[1]), o[0] == frange, link("f", o[0]) + "#fitness"})
 	}
 
-	sums, err := s.store.Summaries(ctx, d.Family)
+	sums, err := s.store.Summaries(ctx, d.span())
 	if err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
@@ -336,14 +348,17 @@ func (s *Server) progressFitness(ctx context.Context, lang string, prof profile,
 func (s *Server) progressBests(r *http.Request, lang string, now time.Time, prof profile, d *progressData) error {
 	ctx := r.Context()
 	yearStart := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, now.Location())
-	all, err := s.store.PowerRecords(ctx, store.Span{Family: d.Family})
+	all, err := s.store.PowerRecords(ctx, d.span())
 	if err != nil {
 		return err
 	}
 	if len(all) > 0 {
-		year, _ := s.store.PowerRecords(ctx, store.Span{Family: d.Family, From: yearStart})
-		last, _ := s.store.PowerRecords(ctx, store.Span{Family: d.Family, From: now.AddDate(0, 0, -90)})
-		byYear, err := s.store.PowerRecordsByYear(ctx, d.Family)
+		sp := d.span()
+		sp.From = yearStart
+		year, _ := s.store.PowerRecords(ctx, sp)
+		sp.From = now.AddDate(0, 0, -90)
+		last, _ := s.store.PowerRecords(ctx, sp)
+		byYear, err := s.store.PowerRecordsByYear(ctx, d.span())
 		if err != nil {
 			return err
 		}
@@ -379,13 +394,13 @@ func (s *Server) progressBests(r *http.Request, lang string, now time.Time, prof
 		}
 	}
 
-	// best times over distances: rides, or runs when filtered for them
+	// best times over distances: rides, or runs when filtered for them; outdoors only
 	d.DistFamily = "ride"
 	targets := analysis.RideDistances
 	if d.Family == "run" {
 		d.DistFamily, targets = "run", analysis.RunDistances
 	}
-	if d.Family == "" || d.Family == d.DistFamily {
+	if (d.Family == "" || d.Family == d.DistFamily) && d.Place != "indoor" {
 		sp := store.Span{Family: d.DistFamily, Outdoor: true}
 		allD, err := s.store.DistanceRecords(ctx, sp)
 		if err != nil {

@@ -146,7 +146,9 @@ label.check { display: flex; align-items: center; gap: .5rem; flex: 0 0 auto; mi
 
 .titlebar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .titlebar h1 { margin: 0; }
-.filters { display: flex; gap: .5rem; }
+.filters { display: flex; gap: .5rem; flex-wrap: wrap; }
+.filter-rows { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
+@media (max-width: 40rem) { .filter-rows { align-items: flex-start; } }
 .filters input { width: 12rem; }
 .filters select { width: auto; }
 .pager { display: flex; justify-content: space-between; margin-top: 1rem; }

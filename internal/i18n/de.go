@@ -64,6 +64,10 @@ var de = map[string]string{
 	// activity list
 	"Search":               "Suchen",
 	"Sport":                "Sportart",
+	"Indoors and outdoors": "Drinnen und draußen",
+	"Outdoors":             "Draußen",
+	"Trainer and virtual":  "Rolle und virtuell",
+	"Where":                "Wo",
 	"All sports":           "Alle Sportarten",
 	"Cycling":              "Radfahren",
 	"Running":              "Laufen",
