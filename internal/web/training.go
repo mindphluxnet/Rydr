@@ -60,7 +60,8 @@ func (s *Server) training(ctx context.Context, p profile) (*training, error) {
 		if p.ftp != nil {
 			ftp, _ = p.ftp.At(in.Start.Add(-time.Second)) // a test sets the FTP for what follows
 		}
-		v, src := analysis.Load(in, ftp, p.MaxHR)
+		maxHR, _ := p.MaxHRAt(in.Start)
+		v, src := analysis.Load(in, ftp, maxHR)
 		if src == "" {
 			continue
 		}

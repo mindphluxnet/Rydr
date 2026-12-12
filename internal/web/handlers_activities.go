@@ -186,14 +186,16 @@ type activityData struct {
 	CurveChart string // power curve of the activity against the 90 days before
 	Profile    profile
 
-	FTP       float64 // in force at the start
-	FTPNote   string  // where it comes from, if not entered
-	Load      activityLoad
-	HasLoad   bool
-	Route     *store.Route
-	RouteRank int // by moving time, among all rides of the route
-	Efforts   []effortRow
-	CanMark   bool // a segment can be marked on the chart
+	FTP            float64 // in force at the start
+	MaxHR          float64 // in force at the start
+	MaxHREstimated bool
+	FTPNote        string // where it comes from, if not entered
+	Load           activityLoad
+	HasLoad        bool
+	Route          *store.Route
+	RouteRank      int // by moving time, among all rides of the route
+	Efforts        []effortRow
+	CanMark        bool // a segment can be marked on the chart
 }
 
 type effortRow struct {

@@ -27,6 +27,8 @@ type profile struct {
 	FTPSource                    string // analysis.FTPManual, FTPTest, FTPEstimate
 	FTPTest                      *store.FTPTestResult
 	ftp                          *analysis.FTPTimeline
+	weights, maxHRs              []store.ProfileValue // as entered over time
+	maxHREstimate                float64
 	// as entered, for the form
 	FTPText, WeightText, MaxHRText, GoalText string
 }
@@ -66,12 +68,62 @@ func (s *Server) profile(ctx context.Context) profile {
 			}
 		}
 	}
-	if p.MaxHR <= 0 {
-		if v, err := s.store.EstimatedMaxHR(ctx, time.Now().AddDate(-2, 0, 0)); err == nil && v > 0 {
-			p.MaxHR, p.MaxHREstimated = math.Round(v), true
-		}
+	p.weights, _ = s.store.ProfileHistory(ctx, "weight")
+	p.maxHRs, _ = s.store.ProfileHistory(ctx, "max_hr")
+	if v, err := s.store.EstimatedMaxHR(ctx, time.Now().AddDate(-2, 0, 0)); err == nil && v > 0 {
+		p.maxHREstimate = math.Round(v)
+	}
+	if p.MaxHR <= 0 && p.maxHREstimate > 0 {
+		p.MaxHR, p.MaxHREstimated = p.maxHREstimate, true
 	}
 	return p
+}
+
+// historyAt is the value entered for time t: the one in force then, or the
+// first one entered for times before it. False if none applies (nothing
+// entered, or cleared at that time).
+func historyAt(h []store.ProfileValue, t time.Time) (float64, bool) {
+	if len(h) == 0 {
+		return 0, false
+	}
+	v := store.ValueAt(h, t)
+	if !t.After(h[0].At) {
+		v = h[0].Value
+	}
+	return v, v > 0
+}
+
+// WeightAt is the weight on the day of t, 0 if unknown.
+func (p *profile) WeightAt(t time.Time) float64 {
+	if v, ok := historyAt(p.weights, t); ok {
+		return v
+	}
+	if len(p.weights) == 0 {
+		return p.Weight
+	}
+	return 0
+}
+
+// hasWeight reports whether a weight was ever entered.
+func (p *profile) hasWeight() bool {
+	for _, w := range p.weights {
+		if w.Value > 0 {
+			return true
+		}
+	}
+	return p.Weight > 0
+}
+
+// MaxHRAt is the maximum heart rate on the day of t: as entered then, else
+// estimated (estimated true).
+func (p *profile) MaxHRAt(t time.Time) (v float64, estimated bool) {
+	if v, ok := historyAt(p.maxHRs, t); ok {
+		return v, false
+	}
+	if len(p.maxHRs) == 0 && p.MaxHR > 0 {
+		return p.MaxHR, p.MaxHREstimated
+	}
+	return p.maxHREstimate, p.maxHREstimate > 0
 }
 
 func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request) {
@@ -530,7 +582,8 @@ func (s *Server) addInsights(ctx context.Context, lang string, d *activityData) 
 			d.PowerZones = zones(lang, t, p, analysis.PowerZones, d.FTP, "W", powerZoneNames)
 		}
 		if hr, ok := st.Channels["hr"]; ok {
-			d.HRZones = zones(lang, t, hr, analysis.HRZones, d.Profile.MaxHR, "bpm", hrZoneNames)
+			d.MaxHR, d.MaxHREstimated = d.Profile.MaxHRAt(a.Start)
+			d.HRZones = zones(lang, t, hr, analysis.HRZones, d.MaxHR, "bpm", hrZoneNames)
 		}
 	}
 	power, _, err := s.store.ActivityBests(ctx, a.ID)

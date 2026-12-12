@@ -180,7 +180,7 @@ func (s *Server) progressPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prof := s.profile(ctx)
-	d.HasWeight = prof.Weight > 0
+	d.HasWeight = prof.hasWeight()
 	if err := s.progressBests(r, lang, now, prof, &d); err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
@@ -295,10 +295,6 @@ func (s *Server) progressFitness(ctx context.Context, lang string, prof profile,
 	if prof.ftp == nil {
 		return nil
 	}
-	weights, err := s.store.ProfileHistory(ctx, "weight")
-	if err != nil {
-		return err
-	}
 	changes := prof.ftp.Changes(tr.Days[0].Date, tr.Days[len(tr.Days)-1].Date)
 	var c lineChart
 	c.Kind, c.Label, c.Dots = "line", i18n.T(lang, "FTP history"), true
@@ -313,10 +309,8 @@ func (s *Server) progressFitness(ctx context.Context, lang string, prof profile,
 		}
 		label := watts(lang, ch.Watts) + " · " + i18n.T(lang, sources[ch.Source])
 		row := ftpRow{Date: i18n.ShortDate(lang, ch.At), Value: watts(lang, ch.Watts), Source: i18n.T(lang, sources[ch.Source]), ActivityID: ch.ActivityID}
-		if w := store.ValueAt(weights, ch.At); w > 0 {
+		if w := prof.WeightAt(ch.At); w > 0 {
 			row.WKg = i18n.Number(lang, ch.Watts/w, 2) + " W/kg"
-		} else if prof.Weight > 0 {
-			row.WKg = i18n.Number(lang, ch.Watts/prof.Weight, 2) + " W/kg"
 		}
 		if row.WKg != "" {
 			label += " · " + row.WKg
@@ -382,8 +376,8 @@ func (s *Server) progressBests(r *http.Request, lang string, now time.Time, prof
 				return recordCell{Value: "–"}
 			}
 			c := recordCell{Value: watts(lang, rec.Value), ID: rec.ActivityID, Title: rec.Name + " · " + i18n.ShortDate(lang, rec.Local())}
-			if prof.Weight > 0 {
-				c.Sub = i18n.Number(lang, rec.Value/prof.Weight, 2) + " W/kg"
+			if w := prof.WeightAt(rec.Start); w > 0 {
+				c.Sub = i18n.Number(lang, rec.Value/w, 2) + " W/kg"
 			}
 			return c
 		}

@@ -118,7 +118,7 @@
 {{if or .PowerZones .HRZones}}
 <div class="insights">
 {{if .PowerZones}}{{template "zones" (zoneArgs (t "Power zones") .PowerZones (tf "FTP %s W" (num .FTP 0)) .FTPNote)}}{{end}}
-{{if .HRZones}}{{template "zones" (zoneArgs (t "Heart rate zones") .HRZones (tf "Max. heart rate %s bpm" (num .Profile.MaxHR 0)) (or (and .Profile.MaxHREstimated (t "estimated")) ""))}}{{end}}
+{{if .HRZones}}{{template "zones" (zoneArgs (t "Heart rate zones") .HRZones (tf "Max. heart rate %s bpm" (num .MaxHR 0)) (or (and .MaxHREstimated (t "estimated")) ""))}}{{end}}
 </div>
 {{end}}
 
