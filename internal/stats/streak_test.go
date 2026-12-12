@@ -33,3 +33,12 @@ func TestWeekStart(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestLongest(t *testing.T) {
+	// three days in a row in week 1, one day in week 2, gap, a day in week 5
+	days := []string{"2026-01-05", "2026-01-06", "2026-01-07", "2026-01-14", "2026-02-02"}
+	w, d := Longest(days)
+	if w != 2 || d != 3 {
+		t.Fatal(w, d)
+	}
+}

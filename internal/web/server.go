@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"rydr/internal/analysis"
 	"rydr/internal/config"
 	"rydr/internal/ingest"
 	"rydr/internal/photos"
@@ -72,10 +73,12 @@ func (s *Server) routes() {
 	m.Handle("POST /import/chunk", s.private(s.importChunk))
 	m.Handle("POST /import/start", s.private(s.importStart))
 	m.Handle("POST /import/delete", s.private(s.importDelete))
+	m.Handle("GET /progress", s.private(s.progressPage))
 	m.Handle("GET /upload", s.private(s.uploadPage))
 	m.Handle("POST /upload", s.private(s.uploadFile))
 	m.Handle("GET /settings", s.private(s.settingsPage))
 	m.Handle("POST /settings/password", s.private(s.changePassword))
+	m.Handle("POST /settings/profile", s.private(s.saveProfile))
 	m.Handle("POST /settings/apps", s.private(s.createApp))
 	m.Handle("POST /settings/apps/{id}/disconnect", s.private(s.disconnectApp))
 	m.Handle("POST /settings/apps/{id}/delete", s.private(s.deleteApp))
@@ -103,6 +106,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Run serves until ctx is cancelled, then shuts down gracefully.
 func (s *Server) Run(ctx context.Context) error {
 	s.baseCtx = ctx
+	go analysis.Backfill(ctx, s.store) // best efforts of activities from before this version
 	srv := &http.Server{
 		Addr:              s.cfg.Listen,
 		Handler:           s,

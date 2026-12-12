@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"rydr/internal/auth"
+	"rydr/internal/i18n"
 	"rydr/internal/store"
 )
 
@@ -21,6 +22,9 @@ type settingsData struct {
 	NewApp  *newApp // just created: the secret is shown this once
 	BaseURL string  // what to enter in an app as the server address
 	Err     string
+
+	Profile    profile
+	ProfileErr string
 }
 
 type newApp struct {
@@ -38,6 +42,12 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	}
 	d.Apps = apps
 	d.BaseURL = s.baseURL(r)
+	d.Profile = s.profile(r.Context())
+	if i18n.FromRequest(r) == "de" { // as stored, with a German decimal comma
+		for _, t := range []*string{&d.Profile.FTPText, &d.Profile.WeightText, &d.Profile.MaxHRText, &d.Profile.GoalText} {
+			*t = strings.ReplaceAll(*t, ".", ",")
+		}
+	}
 	s.render(w, r, status, "settings", page{Title: "Settings", Nav: "settings", Flash: flash, Data: d})
 }
 

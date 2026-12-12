@@ -1,0 +1,92 @@
+{{define "here"}}/progress{{end}}
+{{define "content"}}
+{{with .Data}}
+<div class="titlebar">
+  <h1>{{t "Progress"}}</h1>
+  <nav class="filters" aria-label="{{t "Sport"}}">
+    {{range .Families}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+</div>
+
+{{if .Empty}}
+<section class="card"><p class="muted">{{t "No activities of this kind yet."}}</p></section>
+{{else}}
+
+{{if .CurveChart}}
+<section class="card" id="curve">
+  <h2>{{t "Power curve"}}</h2>
+  <p class="muted small">{{t "Your best average power for every duration: short sprints on the left, long efforts on the right. Each year is a line; the dashed line shows the last 90 days."}}</p>
+  <div class="chart-box" data-chart="{{.CurveChart}}"></div>
+  <details class="table-view" open>
+    <summary>{{t "Best values"}}</summary>
+    <table class="records">
+      <thead><tr><th>{{t "Duration"}}</th><th>{{t "All time"}}</th><th>{{.ThisYear}}</th><th>{{t "Last 90 days"}}</th></tr></thead>
+      <tbody>
+      {{range .CurveRows}}
+        <tr><th scope="row">{{.Label}}</th>{{template "recordCell" .All}}{{template "recordCell" .Year}}{{template "recordCell" .Last}}</tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{if not .HasWeight}}<p class="muted small">{{t "Enter your weight in the settings to see watts per kilogram."}}</p>{{end}}
+  </details>
+</section>
+{{end}}
+
+{{if .DistRows}}
+<section class="card">
+  <h2>{{if eq .DistFamily "run"}}{{t "Best times: running"}}{{else}}{{t "Best times: cycling"}}{{end}}</h2>
+  <p class="muted small">{{t "The fastest stretch of each distance within an activity, outdoors only."}}</p>
+  <table class="records">
+    <thead><tr><th>{{t "Distance"}}</th><th>{{t "All time"}}</th><th>{{.ThisYear}}</th></tr></thead>
+    <tbody>
+    {{range .DistRows}}<tr><th scope="row">{{.Label}}</th>{{template "recordCell" .All}}{{template "recordCell" .Year}}</tr>{{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{t "Volume"}}</h2>
+    <nav class="filters small" aria-label="{{t "Measure"}}">{{range .Metrics}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+    <nav class="filters small" aria-label="{{t "Period"}}">{{range .Periods}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  <div class="chart-box" data-chart="{{.VolumeChart}}"></div>
+  <details class="table-view">
+    <summary>{{t "Table"}}</summary>
+    <table class="records compact"><tbody>{{range .VolumeRows}}<tr><th scope="row">{{.Label}}</th><td>{{.Value}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+
+<section class="card">
+  <h2>{{t "Year comparison"}} <span class="muted">· {{.MetricName}}</span></h2>
+  {{if .Goal}}<p class="{{if .GoalAhead}}ok{{else}}due{{end}}">{{if .GoalAhead}}▲{{else}}▼{{end}} {{.Goal}}</p>{{end}}
+  <div class="chart-box" data-chart="{{.YearChart}}"></div>
+  <table class="records compact">
+    <thead><tr><th>{{t "Year"}}</th><th>{{t "Until today"}}</th><th>{{t "vs. year before"}}</th><th>{{t "Whole year"}}</th></tr></thead>
+    <tbody>
+    {{range .YearRows}}
+      <tr><th scope="row">{{.Year}}</th><td>{{.SoFar}}</td>
+        <td>{{if .Change}}<span class="{{if .Equal}}muted{{else if .ChangeUp}}ok{{else}}due{{end}}">{{if not .Equal}}{{if .ChangeUp}}▲{{else}}▼{{end}} {{end}}{{.Change}}</span>{{end}}</td>
+        <td>{{.Total}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>{{t "Streaks"}}</h2>
+  <dl class="totals five">
+    <div><dt>{{t "Weeks in a row"}}</dt><dd>{{.Streak.Weeks}}</dd></div>
+    <div><dt>{{t "Longest (weeks)"}}</dt><dd>{{.LongestWeeks}}</dd></div>
+    <div><dt>{{t "Days in a row"}}</dt><dd>{{.Streak.Days}}</dd></div>
+    <div><dt>{{t "Longest (days)"}}</dt><dd>{{.LongestDays}}</dd></div>
+    <div><dt>{{tf "Active days %d" .ThisYear}}</dt><dd>{{.ActiveDaysYear}}</dd></div>
+  </dl>
+  <div class="chart-box calendar-box" data-chart="{{.CalendarChart}}"></div>
+  <p class="cal-legend muted small">{{t "Less"}} <span class="cal-key l1"></span><span class="cal-key l2"></span><span class="cal-key l3"></span><span class="cal-key l4"></span> {{t "More"}} <span class="sep">·</span> {{t "under 30 min, 1 h, 2 h, more"}}</p>
+</section>
+{{end}}
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="{{static "charts.js"}}"></script>{{end}}

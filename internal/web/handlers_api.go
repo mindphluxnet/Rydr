@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"rydr/internal/analysis"
 	"rydr/internal/auth"
 	"rydr/internal/formats"
 	"rydr/internal/geo"
@@ -193,8 +194,20 @@ func (s *Server) apiUpdateActivity(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, "Error", "Activity", "", "error")
 		return
 	}
+	s.reanalyze(r.Context(), a.ID)
 	a, _ = s.store.Activity(r.Context(), a.ID)
 	replyJSON(w, http.StatusOK, activityJSON(a, true))
+}
+
+// reanalyze recomputes an activity's best efforts after a change of sport.
+func (s *Server) reanalyze(ctx context.Context, id int64) {
+	a, err := s.store.Activity(ctx, id)
+	if err == nil {
+		err = analysis.Update(ctx, s.store, a)
+	}
+	if err != nil {
+		log.Printf("analysis of activity %d: %v", id, err)
+	}
 }
 
 func truthy(v any) bool {

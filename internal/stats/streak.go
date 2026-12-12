@@ -65,3 +65,39 @@ func WeekStart(t time.Time) time.Time {
 	off := (int(d.Weekday()) + 6) % 7
 	return d.AddDate(0, 0, -off)
 }
+
+// Longest returns the longest streaks ever, in weeks and in days, from local
+// activity dates ("YYYY-MM-DD").
+func Longest(days []string) (weeks, daysInRow int) {
+	dates := map[string]bool{}
+	weekSet := map[string]bool{}
+	for _, d := range days {
+		t, err := time.Parse("2006-01-02", d)
+		if err != nil {
+			continue
+		}
+		dates[d] = true
+		weekSet[weekKey(t)] = true
+	}
+	for d := range dates {
+		t, _ := time.Parse("2006-01-02", d)
+		if dates[t.AddDate(0, 0, -1).Format("2006-01-02")] {
+			continue // not the first day of a run
+		}
+		n := 0
+		for dates[t.AddDate(0, 0, n).Format("2006-01-02")] {
+			n++
+		}
+		daysInRow = max(daysInRow, n)
+		w := WeekStart(t)
+		if weekSet[weekKey(w.AddDate(0, 0, -7))] {
+			continue
+		}
+		n = 0
+		for weekSet[weekKey(w.AddDate(0, 0, 7*n))] {
+			n++
+		}
+		weeks = max(weeks, n)
+	}
+	return
+}

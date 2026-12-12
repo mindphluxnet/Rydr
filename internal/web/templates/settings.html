@@ -49,6 +49,23 @@
   {{end}}
 </section>
 
+<div class="side">
+{{with .Data}}
+<section class="card" id="profile">
+  <h2>{{t "Profile"}}</h2>
+  <p class="muted">{{t "Used for training zones and watts per kilogram. Leave FTP and maximum heart rate empty to have them estimated from your activities."}}</p>
+  {{if .ProfileErr}}<p class="error" role="alert">{{t .ProfileErr}}</p>{{end}}
+  <form method="post" action="/settings/profile" class="stack">
+    <div class="row2">
+      <label>{{t "FTP"}} <small class="muted">(W)</small><input name="ftp" inputmode="decimal" value="{{.Profile.FTPText}}" {{if .Profile.FTPEstimated}}placeholder="{{tf "estimated: %s" (num .Profile.FTP 0)}}"{{end}}></label>
+      <label>{{t "Max. heart rate"}} <small class="muted">(bpm)</small><input name="max_hr" inputmode="decimal" value="{{.Profile.MaxHRText}}" {{if .Profile.MaxHREstimated}}placeholder="{{tf "estimated: %s" (num .Profile.MaxHR 0)}}"{{end}}></label>
+      <label>{{t "Weight"}} <small class="muted">(kg)</small><input name="weight" inputmode="decimal" value="{{.Profile.WeightText}}"></label>
+      <label>{{t "Yearly goal"}} <small class="muted">(km)</small><input name="goal_km" inputmode="decimal" value="{{.Profile.GoalText}}"></label>
+    </div>
+    <button class="primary">{{t "Save"}}</button>
+  </form>
+</section>
+{{end}}
 <section class="card">
   <h2>{{t "Change password"}}</h2>
   <p class="muted">{{t "Changing the password logs out all other devices."}}</p>
@@ -60,5 +77,6 @@
     <button class="primary">{{t "Change password"}}</button>
   </form>
 </section>
+</div>
 </div>
 {{end}}

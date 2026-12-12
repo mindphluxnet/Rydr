@@ -23,7 +23,8 @@
   <section class="card">
     <h2>{{t "This week"}}</h2>
     {{template "totals" .Week}}
-    <p class="muted compare">{{t "Last week"}}: {{km .LastWeek.Distance}} · {{durShort .LastWeek.MovingTime}} · {{.LastWeek.Count}} {{t "activities"}}</p>
+    <p class="muted compare">{{t "Last week"}}: {{km .LastWeek.Distance}} · {{durShort .LastWeek.MovingTime}} · {{.LastWeek.Count}} {{t "activities"}}<br>
+      {{t "Average of 12 weeks"}}: {{km .Avg12.Distance}} · {{durShort .Avg12.MovingTime}}</p>
   </section>
   <section class="card">
     <h2>{{t "This month"}}</h2>
@@ -32,8 +33,20 @@
   <section class="card">
     <h2>{{.YearNum}}</h2>
     {{template "totals" .Year}}
+    {{if .Goal}}<div class="goal">
+      <svg width="100%" height="8" aria-hidden="true"><rect class="track" x="0" y="0" width="100%" height="8" rx="4"></rect><rect class="fill" x="0" y="0" height="8" rx="4" width="{{printf "%.1f" .GoalPct}}%"></rect></svg>
+      <p class="muted small">{{tf "%s%% of %s goal" (num .GoalPct 0) (km .Goal)}} · {{if ge .Year.Distance .GoalPlan}}<span class="ok">▲ {{tf "%s ahead of plan" (km (sub .Year.Distance .GoalPlan))}}</span>{{else}}<span class="due">▼ {{tf "%s behind plan" (km (sub .GoalPlan .Year.Distance))}}</span>{{end}}</p>
+    </div>{{end}}
   </section>
 </div>
+{{if .Fresh}}
+<section>
+  <h2>{{t "New bests"}} <span class="muted small">· {{t "last 30 days"}}</span></h2>
+  <ul class="badges fresh">{{range .Fresh}}<li class="badge"><span class="medal" aria-hidden="true">🥇</span>
+    <span><strong>{{.What}}</strong> {{.Value}}<br><a class="small" href="/activities/{{.Activity.ID}}">{{.Activity.Name}}</a> <span class="muted small">· {{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}</span></span></li>{{end}}</ul>
+  <p><a href="/progress">{{t "Progress"}} →</a></p>
+</section>
+{{end}}
 <section>
   <h2>{{t "Recent activities"}}</h2>
   <div class="list">{{range .Recent}}{{template "activityRow" .}}{{end}}</div>

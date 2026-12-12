@@ -45,6 +45,7 @@
     {{if has $a.AvgTemp}}<div><dt>{{t "Temperature"}}</dt><dd>{{num $a.AvgTemp 0}} °C</dd></div>{{end}}
   </dl>
 </details>
+{{template "badges" .Badges}}
 
 {{if .Photos}}
 <div class="gallery" id="gallery">
@@ -75,6 +76,19 @@
     </tbody>
   </table>
 </section>
+{{end}}
+
+{{if .CurveChart}}
+<section class="card insight">
+  <h2>{{t "Power curve"}}</h2>
+  <div class="chart-box" data-chart="{{.CurveChart}}"></div>
+</section>
+{{end}}
+{{if or .PowerZones .HRZones}}
+<div class="insights">
+{{if .PowerZones}}{{template "zones" (zoneArgs (t "Power zones") .PowerZones (tf "FTP %s W" (num .Profile.FTP 0)) .Profile.FTPEstimated)}}{{end}}
+{{if .HRZones}}{{template "zones" (zoneArgs (t "Heart rate zones") .HRZones (tf "Max. heart rate %s bpm" (num .Profile.MaxHR 0)) .Profile.MaxHREstimated)}}{{end}}
+</div>
 {{end}}
 
 {{if .Edit}}
@@ -120,4 +134,4 @@
 {{end}}
 {{end}}
 {{define "here"}}/activities/{{.Data.A.ID}}{{end}}
-{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "activity.js"}}"></script><script src="{{static "photos.js"}}"></script>{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "activity.js"}}"></script><script src="{{static "photos.js"}}"></script><script src="{{static "charts.js"}}"></script>{{end}}

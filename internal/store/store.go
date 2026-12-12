@@ -163,6 +163,25 @@ var migrations = []string{
 		error TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	);`,
+	// 4: best efforts per activity (power curve, best times over distances) and
+	// the version of the analysis that computed them.
+	`CREATE TABLE power_bests (
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		secs INTEGER NOT NULL,
+		watts REAL NOT NULL,
+		start_offset REAL NOT NULL,
+		PRIMARY KEY (activity_id, secs)
+	);
+	CREATE INDEX power_bests_secs ON power_bests(secs, watts);
+	CREATE TABLE distance_bests (
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		meters INTEGER NOT NULL,
+		secs REAL NOT NULL,
+		start_offset REAL NOT NULL,
+		PRIMARY KEY (activity_id, meters)
+	);
+	CREATE INDEX distance_bests_meters ON distance_bests(meters, secs);
+	ALTER TABLE activities ADD COLUMN analyzed INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

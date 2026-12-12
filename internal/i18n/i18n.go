@@ -130,6 +130,32 @@ func ShortDate(lang string, t time.Time) string {
 	return t.Format("2 Jan 2006")
 }
 
+var deMonthsShort = []string{"Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"}
+
+// MonthShort is an abbreviated month name ("Mär" / "Mar").
+func MonthShort(lang string, m time.Month) string {
+	if lang == "de" {
+		return deMonthsShort[m-1]
+	}
+	return m.String()[:3]
+}
+
+// DayMonth formats a day without the year: "4. Mai" / "4 May".
+func DayMonth(lang string, t time.Time) string {
+	if lang == "de" {
+		return fmt.Sprintf("%d. %s", t.Day(), deMonths[t.Month()-1])
+	}
+	return t.Format("2 January")
+}
+
+// WeekdayShort is a two-letter weekday ("Mo" / "Mo").
+func WeekdayShort(lang string, d time.Weekday) string {
+	if lang == "de" {
+		return deWeekdays[d][:2]
+	}
+	return d.String()[:2]
+}
+
 // Clock formats a time of day.
 func Clock(lang string, t time.Time) string {
 	if lang == "de" {

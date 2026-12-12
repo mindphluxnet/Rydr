@@ -9,12 +9,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"path"
 	"strings"
 	"time"
 
+	"rydr/internal/analysis"
 	"rydr/internal/formats"
 	"rydr/internal/geo"
 	"rydr/internal/store"
@@ -99,6 +101,10 @@ func (in *Ingester) Import(ctx context.Context, data []byte, o Options) (Result,
 		os.Remove(in.Store.Path(rel))
 		return Result{}, err
 	}
+	sa.ID = id
+	if err := analysis.Update(ctx, in.Store, sa); err != nil {
+		log.Printf("analysis of activity %d: %v", id, err) // the next start retries
+	}
 	return Result{ID: id}, nil
 }
 
@@ -175,5 +181,9 @@ func (in *Ingester) Reprocess(ctx context.Context, id int64) error {
 	sa.ID = id
 	sum := sha256.Sum256(raw)
 	sa.FileHash = hex.EncodeToString(sum[:])
-	return in.Store.ReplaceComputed(ctx, sa, a.Samples, a.Laps)
+	if err := in.Store.ReplaceComputed(ctx, sa, a.Samples, a.Laps); err != nil {
+		return err
+	}
+	sa.Sport, sa.Trainer = old.Sport, old.Trainer
+	return analysis.Update(ctx, in.Store, sa)
 }

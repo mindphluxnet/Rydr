@@ -26,6 +26,11 @@ type dashData struct {
 	YearNum                     int
 	Streak                      stats.Streak
 	Recent                      []*store.Activity
+	Avg12                       store.Totals // weekly average of the 12 weeks before this one
+	Fresh                       []badge
+	Goal                        float64 // yearly goal in metres
+	GoalPct                     float64
+	GoalPlan                    float64 // metres the goal asks for by today
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +51,14 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	end := now.Add(24 * time.Hour)
 	d.Week, d.LastWeek = get(week, end), get(week.AddDate(0, 0, -7), week)
 	d.Month, d.Year = get(month, end), get(year, end)
+	avg := get(week.AddDate(0, 0, -84), week)
+	d.Avg12 = store.Totals{Count: avg.Count, Distance: avg.Distance / 12, MovingTime: avg.MovingTime / 12, Ascent: avg.Ascent / 12}
+	if g := s.profile(ctx).GoalKm; g > 0 {
+		days := float64(time.Date(now.Year(), 12, 31, 0, 0, 0, 0, time.UTC).YearDay())
+		d.Goal = g * 1000
+		d.GoalPct = min(100, 100*d.Year.Distance/d.Goal)
+		d.GoalPlan = d.Goal * float64(now.YearDay()) / days
+	}
 	if err == nil {
 		var days []string
 		days, err = s.store.StartDays(ctx, time.Time{})
@@ -53,6 +66,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		d.Recent, _, err = s.store.Activities(ctx, store.Filter{Limit: 6})
+	}
+	if err == nil {
+		d.Fresh = s.freshBests(ctx, i18n.FromRequest(r))
 	}
 	if err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
@@ -124,6 +140,12 @@ type activityData struct {
 	Tiles   string
 	Attrib  string
 	Edit    bool
+
+	Badges     []badge
+	PowerZones []zoneRow
+	HRZones    []zoneRow
+	CurveChart string // power curve of the activity against the 90 days before
+	Profile    profile
 }
 
 func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +167,7 @@ func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
 	if len(laps) > 1 {
 		d.Laps = laps
 	}
+	s.addInsights(r.Context(), i18n.FromRequest(r), &d)
 	s.render(w, r, http.StatusOK, "activity", page{Title: a.Name, Nav: "activities", Data: d})
 }
 
@@ -260,6 +283,7 @@ func (s *Server) activityEdit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.reanalyze(r.Context(), a.ID) // the sport decides what counts outdoors
 	http.Redirect(w, r, fmt.Sprintf("/activities/%d", a.ID), http.StatusSeeOther)
 }
 

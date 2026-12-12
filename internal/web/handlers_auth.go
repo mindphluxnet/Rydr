@@ -140,8 +140,11 @@ func (s *Server) setLang(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	flash := ""
-	if r.URL.Query().Get("done") == "password" {
+	switch r.URL.Query().Get("done") {
+	case "password":
 		flash = "Password changed."
+	case "profile":
+		flash = "Profile saved."
 	}
 	s.renderSettings(w, r, http.StatusOK, flash, nil)
 }

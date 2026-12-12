@@ -207,13 +207,8 @@ type Filter struct {
 func (f Filter) where() (string, []any) {
 	var conds []string
 	var args []any
-	switch f.Family {
-	case "ride":
-		conds = append(conds, "sport IN ('Ride','VirtualRide','MountainBikeRide','GravelRide','EBikeRide','EMountainBikeRide','Velomobile','Handcycle')")
-	case "run":
-		conds = append(conds, "sport IN ('Run','VirtualRun','TrailRun')")
-	case "walk":
-		conds = append(conds, "sport IN ('Walk','Hike')")
+	if c := familyCond(f.Family); c != "" {
+		conds = append(conds, c)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		conds = append(conds, "(name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')")
@@ -419,4 +414,17 @@ func (s *Store) LinkStrava(ctx context.Context, id, stravaID int64, e ActivityEd
 			stravaID, e.Name, e.Description, e.Sport, e.Trainer, time.Now().Unix(), id)
 	}
 	return err
+}
+
+// familyCond is the SQL condition for a family of sports ("" for none).
+func familyCond(family string) string {
+	switch family {
+	case "ride":
+		return "sport IN ('Ride','VirtualRide','MountainBikeRide','GravelRide','EBikeRide','EMountainBikeRide','Velomobile','Handcycle')"
+	case "run":
+		return "sport IN ('Run','VirtualRun','TrailRun')"
+	case "walk":
+		return "sport IN ('Walk','Hike')"
+	}
+	return ""
 }

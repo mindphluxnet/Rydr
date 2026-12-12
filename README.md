@@ -22,11 +22,14 @@ Early. Working today:
 - Activity list with search and filter, and an overview with week, month and year totals and a weekly streak
 - Activity page with metrics, a map (Leaflet + OpenStreetMap), an elevation/heart rate/power/speed chart, laps,
   editing, deleting and downloading the original file
+- Your own progress, compared only with yourself: power curve per year, best times over distances, badges for
+  new personal bests, time in power and heart rate zones (FTP and maximum heart rate are estimated unless you
+  enter them), weekly/monthly/yearly volume, a year comparison with an optional yearly goal, streaks and an
+  activity calendar
 - A Strava-compatible API for apps (see below)
 - English and German, light and dark mode, usable on a phone
 
-Planned: power curve and personal bests, fitness and form, repeated routes and
-segments, a heatmap. See [PLAN.md](PLAN.md) (German).
+Planned: fitness and form, FTP history, repeated routes and segments, a heatmap. See [PLAN.md](PLAN.md) (German).
 
 ## Running with Docker and a Cloudflare Tunnel
 

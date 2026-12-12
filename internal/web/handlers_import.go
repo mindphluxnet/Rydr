@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"rydr/internal/analysis"
 	"sort"
 	"strconv"
 	"sync"
@@ -164,6 +165,7 @@ func (s *Server) importStart(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("strava import %s: %d new, %d linked, %d skipped, %d failed, %d photos in %s",
 			name, p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, time.Since(started).Round(time.Second))
+		analysis.Backfill(s.baseCtx, s.store) // manual activities and links
 	}()
 	if r.Header.Get("Accept") == "application/json" {
 		replyJSON(w, http.StatusAccepted, map[string]bool{"started": true})

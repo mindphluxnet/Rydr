@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"unicode"
+	"unicode/utf8"
 
 	"rydr/internal/track"
 )
@@ -165,8 +167,13 @@ var manufacturers = map[int]string{
 var products = map[[2]int]string{{115, 302}: "iGPSPORT BSC300T"}
 
 func deviceName(manuf, product float64, name string) string {
-	if name != "" {
+	// Zwift fills product_name with uninitialised memory; elsewhere a name is
+	// taken only if it is clean text.
+	if name != "" && manuf != 260 && cleanName(name) {
 		return name
+	}
+	if manuf == 260 {
+		return "Zwift"
 	}
 	if math.IsNaN(manuf) {
 		return ""
@@ -182,4 +189,17 @@ func deviceName(manuf, product float64, name string) string {
 		return m
 	}
 	return fmt.Sprintf("%s (%d)", m, int(product))
+}
+
+// cleanName reports whether a device name is printable UTF-8 text.
+func cleanName(s string) bool {
+	if !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
 }

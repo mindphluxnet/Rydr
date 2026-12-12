@@ -167,8 +167,21 @@ Tokens; Import; Sprache; Passwort)
    - mit dem echten Export geprüft: 149 Aktivitäten, 46 Fotos, keine Fehler, 15 s
 3. **Apps:** ✅ (12.12.2026): Server, Freewheel und Hausrunde; Hausrunde auf dem Handy getestet, der erste Freewheel-Upload zu Rydr kommt mit der Saison im Frühjahr. OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
    die Parallelphase.
-4. **Auswertung I:** Zonen, Leistungskurve, Bestleistungen und Abzeichen, Übersicht, Umfang, Jahresvergleich,
-   Streaks.
+4. ✅ **Auswertung I** (12.12.2026):
+   - Bestleistungen je Aktivität werden beim Import berechnet und gespeichert (33 Dauern von 1 s bis 5 h,
+     Strecken 5–160 km bzw. 400 m bis Marathon); der Bestand wird beim Serverstart im Hintergrund nachgerechnet
+   - Profil in den Einstellungen: FTP, Gewicht, max. Puls, Jahresziel; ohne Eintrag werden FTP (95 % der besten
+     20 min im letzten Jahr) und max. Puls (Median der fünf höchsten Werte der letzten zwei Jahre) geschätzt
+   - Aktivität: Abzeichen (Platz 1–3 aller Zeiten oder des Jahres, ab fünf Vergleichswerten; längste Fahrt und
+     meiste Höhenmeter des Jahres), Leistungskurve gegen die besten 90 Tage davor, Leistungs- und Pulszonen
+   - Seite „Fortschritt“ mit Sportfilter: Leistungskurve je Jahr und der letzten 90 Tage mit Bestwerttabelle
+     (W/kg), Bestzeiten über Strecken (nur draußen), Umfang nach Woche/Monat/Jahr und Strecke/Zeit/Höhe/Anzahl,
+     Jahresvergleich mit Zielgerade, Kalender und Serien
+   - Übersicht: Schnitt der letzten 12 Wochen, Stand zum Jahresziel, neue Bestleistungen der letzten 30 Tage
+   - Diagramme ohne Bibliothek (`charts.js`), Farben farbenblind-geprüft, mit Tooltip und Tabellenansicht
+   - nebenbei: Zwift schreibt Speichermüll als Gerätenamen in FIT-Dateien; der wird jetzt verworfen
+     (`rydr reprocess` bereinigt den Bestand)
+   - noch offen aus §5: Rolle/virtuell getrennt filterbar, „zweitschnellste Hausrunde“ (braucht gleiche Strecken, M5)
 5. **Auswertung II:** Fitness und Form, FTP-Verlauf, gleiche Strecken, Segmente, Heatmap.
 6. **Veröffentlichungsreif:** README (Einrichtung mit Cloudflare Tunnel), Englisch und Deutsch, Backup-Anleitung,
    Lizenz.

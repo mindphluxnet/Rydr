@@ -22,7 +22,7 @@ import (
 var assets embed.FS
 
 // pages are parsed together with layout.html, once per language.
-var pages = []string{"setup", "login", "dashboard", "activities", "activity", "upload", "import", "settings", "authorize", "error"}
+var pages = []string{"setup", "login", "dashboard", "activities", "activity", "progress", "upload", "import", "settings", "authorize", "error"}
 
 type templates map[string]map[string]*template.Template // lang → page → template
 
@@ -126,7 +126,11 @@ func funcs(lang string) template.FuncMap {
 			return routeSVG(poly, w, h)
 		},
 		"add": func(a, b int) int { return a + b },
-		"mb":  func(b int64) float64 { return float64(b) / (1 << 20) },
+		"sub": func(a, b float64) float64 { return a - b },
+		"zoneArgs": func(title string, rows []zoneRow, ref string, est bool) map[string]any {
+			return map[string]any{"Title": title, "Rows": rows, "Ref": ref, "Estimated": est}
+		},
+		"mb": func(b int64) float64 { return float64(b) / (1 << 20) },
 		// thumbnail size, for layout before the image loads
 		"thumbW": func(p *store.Photo) int { w, _ := fit(p.Width, p.Height, 480); return w },
 		"thumbH": func(p *store.Photo) int { _, h := fit(p.Width, p.Height, 480); return h },
