@@ -252,6 +252,18 @@ var migrations = []string{
 	`UPDATE activities SET device = (SELECT a.name FROM uploads u JOIN apps a ON a.id = u.app_id
 			WHERE u.activity_id = activities.id ORDER BY u.id LIMIT 1)
 		WHERE device = '' AND EXISTS (SELECT 1 FROM uploads u JOIN apps a ON a.id = u.app_id WHERE u.activity_id = activities.id);`,
+
+	// 8: bikes and the bike an activity was ridden on. The default bike is the
+	// setting default_bike.
+	`CREATE TABLE bikes (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		start_distance REAL NOT NULL DEFAULT 0, -- metres ridden before Rydr knew the bike
+		retired INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	);
+	ALTER TABLE activities ADD COLUMN bike_id INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
+	CREATE INDEX activities_bike ON activities(bike_id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

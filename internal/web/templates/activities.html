@@ -11,9 +11,11 @@
       <option value="run" {{if eq .Family "run"}}selected{{end}}>{{t "Running"}}</option>
       <option value="walk" {{if eq .Family "walk"}}selected{{end}}>{{t "Walking & hiking"}}</option>
     </select>
+    {{with .Bike}}<input type="hidden" name="bike" value="{{.ID}}">{{end}}
     <button>{{t "Filter"}}</button>
   </form>
 </div>
+{{with .Bike}}<p class="filters small"><span class="pill">🚲 {{.Name}}</span> <a href="/activities">{{t "Show all"}}</a></p>{{end}}
 {{if .Activities}}
 <div class="list">{{range .Activities}}{{template "activityRow" .}}{{end}}</div>
 {{else}}

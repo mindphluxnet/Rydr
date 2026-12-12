@@ -3,6 +3,7 @@ package web
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -145,6 +146,11 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		flash = "Password changed."
 	case "profile":
 		flash = "Profile saved."
+	case "bike":
+		flash = "Bikes saved."
+	case "assigned":
+		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+		flash = i18n.Tf(i18n.FromRequest(r), "The bike was given to %d rides.", n)
 	}
 	s.renderSettings(w, r, http.StatusOK, flash, nil)
 }

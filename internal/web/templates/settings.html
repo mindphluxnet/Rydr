@@ -2,6 +2,63 @@
 {{define "content"}}
 <h1>{{t "Settings"}}</h1>
 <div class="settings">
+<div class="side">
+{{with .Data}}
+<section class="card" id="bikes">
+  <h2>{{t "Bikes"}}</h2>
+  <p class="muted">{{t "New rides get the default bike; under Edit you can change it for each activity. The kilometres help you keep to service intervals."}}</p>
+  {{if .BikeErr}}<p class="error" role="alert">{{t .BikeErr}}</p>{{end}}
+  {{if .Bikes}}
+  <ul class="files bikes">
+    {{range .Bikes}}
+    <li{{if .Retired}} class="retired"{{end}}>
+      <span>
+        <strong>{{.Name}}</strong>{{if .Default}} <span class="pill small-pill">{{t "Default"}}</span>{{end}}{{if .Retired}} <span class="muted">({{t "retired"}})</span>{{end}}<br>
+        <span class="bike-km">{{km .Distance}}</span>
+        <span class="muted small">
+          {{if gt .StartDistance 0.0}}· {{tf "%s of them before Rydr" (km .StartDistance)}}{{end}}
+          · <a href="/activities?bike={{.ID}}">{{tf "%d activities" .Count}}</a>
+          {{if not .LastUsed.IsZero}}· {{t "last ridden"}} {{shortDate .LastUsed}}{{end}}
+        </span>
+      </span>
+      <span class="row">
+        {{if not .Retired}}<form method="post" action="/settings/bikes/{{.ID}}/default"><button>{{if .Default}}{{t "No longer default"}}{{else}}{{t "Make default"}}{{end}}</button></form>{{end}}
+      </span>
+      <details class="bike-edit">
+        <summary>{{t "Edit"}}</summary>
+        <form method="post" action="/settings/bikes/{{.ID}}" class="stack">
+          <div class="row2">
+            <label>{{t "Name"}}<input name="name" value="{{.Name}}" maxlength="60" required></label>
+            <label>{{t "Ridden before"}} <small class="muted">(km)</small><input name="start_km" inputmode="decimal" value="{{if gt .StartDistance 0.0}}{{kmInput .StartDistance}}{{end}}"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="retired" value="1" {{if .Retired}}checked{{end}}> {{t "Retired (no longer offered)"}}</label>
+          <button class="primary">{{t "Save"}}</button>
+        </form>
+        <form method="post" action="/settings/bikes/{{.ID}}/assign" class="row">
+          <button>{{t "Give it to all rides without a bike"}}</button>
+        </form>
+        <form method="post" action="/settings/bikes/{{.ID}}/delete">
+          <button class="link danger-link">{{t "Delete bike"}}</button> <span class="muted small">{{t "Its activities are kept, without a bike."}}</span>
+        </form>
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+  <details {{if or .BikeErr (not .Bikes)}}open{{end}}>
+    <summary>{{t "Add a bike"}}</summary>
+    <form method="post" action="/settings/bikes" class="stack">
+      <div class="row2">
+        <label>{{t "Name"}}<input name="name" maxlength="60" placeholder="{{t "e.g. Road bike"}}" required></label>
+        <label>{{t "Ridden before"}} <small class="muted">(km, {{t "optional"}})</small><input name="start_km" inputmode="decimal"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="default" value="1" {{if not .Bikes}}checked{{end}}> {{t "Default bike for new rides"}}</label>
+      <label class="check"><input type="checkbox" name="assign" value="1"> {{t "Give it to all earlier rides without a bike"}}</label>
+      <button class="primary">{{t "Add"}}</button>
+    </form>
+  </details>
+</section>
+{{end}}
 <section class="card" id="apps">
   <h2>{{t "Apps"}}</h2>
   {{with .Data}}
@@ -48,6 +105,7 @@
   </details>
   {{end}}
 </section>
+</div>
 
 <div class="side">
 {{with .Data}}

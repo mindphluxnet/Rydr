@@ -411,3 +411,11 @@ main > section.card { margin-top: 1rem; }
 .form-head .big { margin: 0; }
 .form-head .totals { min-width: 14rem; }
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* bikes */
+.bikes .bike-km { font-size: 1.15rem; font-weight: 600; }
+.bikes li.retired strong, .bikes li.retired .bike-km { color: var(--muted); }
+.bikes .bike-edit { flex-basis: 100%; }
+.bikes .bike-edit summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.bikes .bike-edit form { margin-top: .6rem; }
+.pill.small-pill { padding: .05rem .5rem; font-size: .78rem; }

@@ -25,6 +25,9 @@ type settingsData struct {
 
 	Profile    profile
 	ProfileErr string
+
+	Bikes   []*store.Bike
+	BikeErr string
 }
 
 type newApp struct {
@@ -41,6 +44,10 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	d.Apps = apps
+	if d.Bikes, err = s.store.Bikes(r.Context()); err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
 	d.BaseURL = s.baseURL(r)
 	d.Profile = s.profile(r.Context())
 	if i18n.FromRequest(r) == "de" { // as stored, with a German decimal comma

@@ -8,7 +8,7 @@
 <header class="act-head">
   <div>
     <h1>{{$a.Name}}</h1>
-    <p class="muted">{{date $a.Local}} · {{clock $a.Local}} · {{sport $a.Sport}}{{if $a.Trainer}} · {{t "Indoor"}}{{end}}{{if $a.Device}} · {{$a.Device}}{{end}}</p>
+    <p class="muted">{{date $a.Local}} · {{clock $a.Local}} · {{sport $a.Sport}}{{if $a.Trainer}} · {{t "Indoor"}}{{end}}{{if $a.Device}} · {{$a.Device}}{{end}}{{with .Bike}} · <a href="/activities?bike={{.ID}}" title="{{t "Bike"}}">🚲 {{.Name}}</a>{{end}}</p>
   </div>
   <div class="actions">
     <a class="button" href="/activities/{{$a.ID}}?edit#edit">{{t "Edit"}}</a>
@@ -132,6 +132,10 @@
       <label>{{t "Sport"}}<select name="sport">{{range sports}}<option value="{{.}}" {{if eq . $a.Sport}}selected{{end}}>{{sport .}}</option>{{end}}</select></label>
       <label class="check"><input type="checkbox" name="trainer" value="1" {{if $a.Trainer}}checked{{end}}> {{t "Indoor / trainer"}}</label>
     </div>
+    {{if .Bikes}}<label>{{t "Bike"}} <small class="muted">({{t "rides only"}})</small><select name="bike">
+      <option value="0">{{t "No bike"}}</option>
+      {{range .Bikes}}<option value="{{.ID}}" {{if eq .ID $a.BikeID}}selected{{end}}>{{.Name}}{{if .Retired}} ({{t "retired"}}){{end}}</option>{{end}}
+    </select></label>{{else}}<p class="muted small">{{t "Add your bikes in the settings to see how far you have ridden each one."}} <a href="/settings#bikes">{{t "Settings"}}</a></p>{{end}}
     {{if has $a.AvgPower}}<label>{{t "FTP test"}}<select name="ftp_test">
       <option value="0">{{t "No test"}}</option>
       <option value="1" {{if eq $a.FTPTest 1}}selected{{end}}>{{t "Ramp test (FTP = 75 % of the best minute)"}}</option>

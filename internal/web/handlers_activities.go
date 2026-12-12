@@ -111,6 +111,7 @@ type listData struct {
 	Pages      int
 	Query      string
 	Family     string
+	Bike       *store.Bike // only the activities on this bike
 	PrevURL    string
 	NextURL    string
 }
@@ -121,12 +122,18 @@ func (s *Server) activityList(w http.ResponseWriter, r *http.Request) {
 	pg, _ := strconv.Atoi(q.Get("page"))
 	pg = max(pg, 1)
 	f := store.Filter{Family: q.Get("sport"), Query: q.Get("q"), Offset: (pg - 1) * per, Limit: per}
+	var bike *store.Bike
+	if id, err := strconv.ParseInt(q.Get("bike"), 10, 64); err == nil {
+		if bike, err = s.store.Bike(r.Context(), id); err == nil {
+			f.BikeID = id
+		}
+	}
 	list, total, err := s.store.Activities(r.Context(), f)
 	if err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
-	d := listData{Activities: list, Total: total, Page: pg, Pages: max(1, (total+per-1)/per), Query: f.Query, Family: f.Family}
+	d := listData{Activities: list, Total: total, Page: pg, Pages: max(1, (total+per-1)/per), Query: f.Query, Family: f.Family, Bike: bike}
 	link := func(p int) string {
 		v := r.URL.Query()
 		v.Set("page", strconv.Itoa(p))
@@ -169,6 +176,8 @@ type activityData struct {
 	Attrib   string
 	Edit     bool
 	Parts    []store.Part      // recordings joined in after the activity's own file
+	Bike     *store.Bike       // the bike it was ridden on
+	Bikes    []*store.Bike     // to choose from when editing: those in use and the activity's own
 	JoinWith []*store.Activity // the activities just before and after that it can be joined with
 
 	Badges     []badge
@@ -218,8 +227,21 @@ func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if a.BikeID != 0 {
+		d.Bike, _ = s.store.Bike(r.Context(), a.BikeID)
+	}
 	if d.Edit {
 		d.JoinWith = s.joinCandidates(r.Context(), a)
+		bikes, err := s.store.Bikes(r.Context())
+		if err != nil {
+			s.fail(w, r, http.StatusInternalServerError, err.Error())
+			return
+		}
+		for _, b := range bikes {
+			if !b.Retired || b.ID == a.BikeID {
+				d.Bikes = append(d.Bikes, b)
+			}
+		}
 	}
 	s.addInsights(r.Context(), i18n.FromRequest(r), &d)
 	s.render(w, r, http.StatusOK, "activity", page{Title: a.Name, Nav: "activities", Data: d})
@@ -396,6 +418,20 @@ func (s *Server) activityEdit(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.UpdateActivity(r.Context(), a.ID, e); err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if _, sent := r.PostForm["bike"]; sent || track.Family(e.Sport) != "ride" {
+		bike, _ := strconv.ParseInt(r.FormValue("bike"), 10, 64)
+		if track.Family(e.Sport) != "ride" {
+			bike = 0 // only rides have a bike
+		} else if _, err := s.store.Bike(r.Context(), bike); err != nil {
+			bike = 0
+		}
+		if bike != a.BikeID {
+			if err := s.store.SetActivityBike(r.Context(), a.ID, bike); err != nil {
+				s.fail(w, r, http.StatusInternalServerError, err.Error())
+				return
+			}
+		}
 	}
 	if k, err := strconv.Atoi(r.FormValue("ftp_test")); err == nil && k >= 0 && k <= store.FTP20 && k != a.FTPTest {
 		if err := s.store.SetFTPTest(r.Context(), a.ID, k); err != nil {

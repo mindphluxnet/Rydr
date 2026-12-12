@@ -75,6 +75,7 @@ func (s *Store) JoinActivities(ctx context.Context, a *Activity, gone *Activity,
 		position = position + 1 + (SELECT COALESCE(MAX(position), -1) FROM photos WHERE activity_id = ?1) WHERE activity_id = ?2`, a.ID, gone.ID)
 	exec("UPDATE uploads SET activity_id = ? WHERE activity_id = ?", a.ID, gone.ID)
 	exec("UPDATE segments SET activity_id = ? WHERE activity_id = ?", a.ID, gone.ID)
+	exec("UPDATE activities SET bike_id = COALESCE(bike_id, ?) WHERE id = ?", bikeID(gone.BikeID), a.ID)
 	if d := strings.TrimSpace(gone.Description); d != "" {
 		exec(`UPDATE activities SET description = CASE WHEN TRIM(description) = '' THEN ?1
 			ELSE description || char(10) || char(10) || ?1 END WHERE id = ?2`, d, a.ID)

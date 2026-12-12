@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -93,6 +94,13 @@ func funcs(lang string) template.FuncMap {
 				dec = 0
 			}
 			return i18n.Number(lang, m/1000, dec) + " km"
+		},
+		"kmInput": func(m float64) string { // km for a form field: no thousands separator
+			v := strconv.FormatFloat(math.Round(m)/1000, 'f', -1, 64)
+			if lang == "de" {
+				v = strings.ReplaceAll(v, ".", ",")
+			}
+			return v
 		},
 		"kmh": func(v float64) string {
 			if math.IsNaN(v) {
