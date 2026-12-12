@@ -33,6 +33,7 @@ selbst willen. Wo Fachbegriffe nötig sind (FTP, Form), erklärt die Seite sie i
   - `modernc.org/sqlite`: SQLite in reinem Go, kein cgo, damit ein statisches Programm entsteht
   - `golang.org/x/crypto`: Argon2id
   - `golang.org/x/image`: ordentliches Verkleinern der Fotos
+  - `github.com/gen2brain/h265`: HEIC-Fotos lesen (reines Go, MIT, ohne weitere Abhängigkeiten)
 - **Dateiformate selbst geparst:** FIT (auch `.fit.gz`), GPX, TCX (Hausrunde schreibt TCX). Der FIT-Parser
   folgt dem aus Hausrunde, liest aber mehr Nachrichten: `file_id`, `record`, `lap`, `session`, `sport`,
   `device_info`, `event` für Pausen.
@@ -51,7 +52,7 @@ selbst willen. Wo Fachbegriffe nötig sind (FTP, Form), erklärt die Seite sie i
 | `streams` | Zeitreihen je Aktivität (Zeit, Lage, Höhe, Strecke, Tempo, Puls, Trittfrequenz, Leistung, Temperatur), spaltenweise, komprimiert |
 | `photos` | Datei, Aufnahmezeit, Lage (aus EXIF, sonst über die Zeit aus der Spur), Bildunterschrift, Reihenfolge |
 | `efforts` | Bestwerte je Aktivität: Leistung über 5 s … 60 min, Zeit über 1/5/10/20/40/100 km (Lauf: 1/5/10 km, Halbmarathon) |
-| `profile_history` | FTP, Gewicht, Max-Puls mit Gültigkeitsdatum; Auswertungen nehmen den Wert, der am Tag der Aktivität galt (bisher die FTP; Max-Puls und Gewicht noch der aktuelle Wert) |
+| `profile_history` | FTP, Gewicht, Max-Puls mit Gültigkeitsdatum; Auswertungen nehmen den Wert, der am Tag der Aktivität galt (vor dem ersten Eintrag den ersten) |
 | `segments`, `segment_efforts` | eigene Segmente und alle Durchfahrten |
 | `routes` | automatisch erkannte „gleiche Strecken“ und ihre Fahrten |
 | `tokens`, `sessions`, `oauth_codes` | Anmeldung |
@@ -205,8 +206,13 @@ Tokens; Import; Sprache; Passwort)
    - Fehlermeldungen der Parser in der Sprache der Oberfläche (Upload und Strava-Import)
    - „Fortschritt“ filtert zusätzlich nach draußen bzw. Rolle/virtuell
    - Lizenz: AGPL-3.0, Leaflet unter BSD-2-Clause
+   - Docker-Image auf dem Heimserver (Debian) gebaut und in Betrieb
+   - danach: HEIC-Fotos (Drehung aus dem Container, Zeit und Ort aus EXIF); Zonen, Belastung aus dem Puls und
+     W/kg nehmen max. Puls und Gewicht vom Tag der Aktivität
 
-## Offene Punkte
+## Bekannte Grenzen
+
+Keine Fehler, sondern Eigenheiten, die man kennen sollte.
 
 - Strava liefert im Export nicht alle Fotos mit, die es in der CSV auflistet. Im echten Export fehlen 90,
   vor allem Zwift-Screenshots. Strava entfernt außerdem die EXIF-Daten. Strava-Fotos haben deshalb keinen
@@ -216,10 +222,5 @@ Tokens; Import; Sprache; Passwort)
   Leistung, Trittfrequenz) stimmen im Median auf 0 %.
 - Höhenmeter aus GPX und TCX: Die Schwelle ist an Strava abgeglichen (Median −0,2 %). Bei FIT übernimmt Rydr
   die Werte des Geräts.
-
-- Das Docker-Image ist noch nicht gebaut und getestet worden: Auf dem Mac gibt es kein Docker. Das statische
-  Linux-Programm baut.
-
-- Fotos im HEIC-Format kann Go nicht lesen. Android-Kameras liefern JPEG, für den Anfang reicht das.
 - Kartenkacheln kommen anfangs von openstreetmap.org (bei einer Person im Rahmen der Nutzungsregeln). Die Adresse
   ist einstellbar, ein eigener Kachel-Server ginge später wie beim Overpass-Server.

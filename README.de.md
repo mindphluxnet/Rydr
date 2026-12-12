@@ -26,7 +26,7 @@ Konfiguration, Kommandozeile und die Strava-kompatible API für Apps beschreibt 
 - **Strecken**, die du öfter fährst, erkennt Rydr von selbst; **Segmente** markierst du im Diagramm einer
   Aktivität. Dazu eine **Heatmap** von allem, was du draußen gemacht hast.
 - **Räder** mit Standardrad für neue Fahrten und Kilometern je Rad.
-- **Fotos** vom Handy: Drehung, Zeit und Ort aus EXIF (sonst der Ort auf der Spur zur Aufnahmezeit),
+- **Fotos** vom Handy (JPEG, HEIC, PNG, WebP): Drehung, Zeit und Ort aus EXIF (sonst der Ort auf der Spur zur Aufnahmezeit),
   verkleinerte Fassungen ohne Metadaten.
 
 ## Einrichtung mit Docker und Cloudflare Tunnel
