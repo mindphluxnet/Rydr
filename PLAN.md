@@ -116,7 +116,10 @@ Strecken-Bestzeiten zählen sie nicht, getrennt filterbar.
 
 ## 6. Anbindung an Hausrunde und Freewheel
 
-Rydr bietet **einen Ausschnitt der Strava-API** unter `/api/v3`. In beiden Apps wird dann aus „Strava“ ein Ziel
+Rydr bietet **einen Ausschnitt der Strava-API** unter `/api/v3`. Jede App wird in den Einstellungen angemeldet
+und bekommt dort Client-ID und Secret (das Secret wird nur einmal angezeigt, gespeichert ist nur der Hash).
+Die Rücksprungadresse muss auf der Callback-Domain der App liegen (wie bei Strava, meist `localhost`).
+Access-Tokens gelten 6 Stunden, der Refresh-Token bleibt gleich. Cookies öffnen die API nicht. In beiden Apps wird dann aus „Strava“ ein Ziel
 mit einstellbarer Adresse, und der vorhandene Code bleibt fast unverändert:
 
 | Endpunkt | Wer nutzt ihn |
@@ -157,7 +160,7 @@ Tokens; Import; Sprache; Passwort)
    - Fotos: EXIF (Drehung, Zeit, GPS), Verkleinern auf 1600 und 480 px ohne Metadaten, Ort ohne GPS über die
      Aufnahmezeit, Galerie, Vollbildansicht, Fotos auf der Karte, Bildunterschrift, Löschen
    - mit dem echten Export geprüft: 149 Aktivitäten, 46 Fotos, keine Fehler, 15 s
-3. **Apps:** OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
+3. **Apps:** ✅ Server (12.12.2026): OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
    die Parallelphase.
 4. **Auswertung I:** Zonen, Leistungskurve, Bestleistungen und Abzeichen, Übersicht, Umfang, Jahresvergleich,
    Streaks.

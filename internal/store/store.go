@@ -128,6 +128,41 @@ var migrations = []string{
 	);
 	CREATE UNIQUE INDEX photos_hash ON photos(activity_id, hash);
 	CREATE INDEX photos_activity ON photos(activity_id, position);`,
+	// 3: apps using the Strava-compatible API (OAuth clients, codes, tokens) and their uploads.
+	`CREATE TABLE apps (
+		id INTEGER PRIMARY KEY,
+		client_id TEXT NOT NULL UNIQUE,
+		secret_hash BLOB NOT NULL,
+		name TEXT NOT NULL,
+		callback_domain TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		used_at INTEGER
+	);
+	CREATE TABLE oauth_codes (
+		hash BLOB PRIMARY KEY,
+		app_id INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		scope TEXT NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE TABLE tokens (
+		id INTEGER PRIMARY KEY,
+		app_id INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		access_hash BLOB NOT NULL UNIQUE,
+		refresh_hash BLOB NOT NULL UNIQUE,
+		scope TEXT NOT NULL,
+		expires_at INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE uploads (
+		id INTEGER PRIMARY KEY,
+		app_id INTEGER REFERENCES apps(id) ON DELETE SET NULL,
+		external_id TEXT NOT NULL DEFAULT '',
+		activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+		error TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL
+	);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

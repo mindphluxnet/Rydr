@@ -1,0 +1,22 @@
+{{define "mainclass"}} class="center"{{end}}
+{{define "content"}}
+{{with .Data}}
+<section class="card narrow">
+  <h1 class="hello">{{template "logo"}} Rydr</h1>
+  <p class="lead">{{tf "„%s“ wants to access your Rydr." .App.Name}}</p>
+  <ul class="scopes">
+    <li>{{t "See your activities"}}</li>
+    {{if .Upload}}<li>{{t "Upload activities and change their title, description and sport"}}</li>{{end}}
+  </ul>
+  <p class="muted small">{{t "You can end the access at any time in the settings."}}</p>
+  <form method="post" action="/oauth/authorize" class="row">
+    <input type="hidden" name="client_id" value="{{.App.ClientID}}">
+    <input type="hidden" name="redirect_uri" value="{{.Redirect}}">
+    <input type="hidden" name="scope" value="{{.Scope}}">
+    <input type="hidden" name="state" value="{{.State}}">
+    <button class="primary" name="decision" value="allow">{{t "Allow"}}</button>
+    <button name="decision" value="deny">{{t "Deny"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}

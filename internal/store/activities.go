@@ -196,10 +196,12 @@ func (s *Store) Activity(ctx context.Context, id int64) (*Activity, error) {
 
 // Filter selects activities for listing.
 type Filter struct {
-	Family string // "ride", "run", "walk" or "" for all
-	Query  string // substring of name or description
-	Offset int
-	Limit  int
+	Family        string    // "ride", "run", "walk" or "" for all
+	Query         string    // substring of name or description
+	Before, After time.Time // start time bounds, exclusive; zero: none
+	Ascending     bool      // oldest first
+	Offset        int
+	Limit         int
 }
 
 func (f Filter) where() (string, []any) {
@@ -218,6 +220,14 @@ func (f Filter) where() (string, []any) {
 		like := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(q) + "%"
 		args = append(args, like, like)
 	}
+	if !f.Before.IsZero() {
+		conds = append(conds, "start_time < ?")
+		args = append(args, f.Before.Unix())
+	}
+	if !f.After.IsZero() {
+		conds = append(conds, "start_time > ?")
+		args = append(args, f.After.Unix())
+	}
 	if len(conds) == 0 {
 		return "", nil
 	}
@@ -234,7 +244,11 @@ func (s *Store) Activities(ctx context.Context, f Filter) ([]*Activity, int, err
 	if f.Limit <= 0 {
 		f.Limit = 30
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+activityCols+" FROM activities"+where+" ORDER BY start_time DESC LIMIT ? OFFSET ?",
+	order := " ORDER BY start_time DESC"
+	if f.Ascending {
+		order = " ORDER BY start_time"
+	}
+	rows, err := s.DB.QueryContext(ctx, "SELECT "+activityCols+" FROM activities"+where+order+" LIMIT ? OFFSET ?",
 		append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -285,10 +299,21 @@ type ActivityEdit struct {
 	Trainer                  bool
 }
 
-// UpdateActivity changes the editable fields.
+// UpdateActivity changes the editable fields and marks the activity as edited
+// by the user, so a later Strava import keeps the changes.
 func (s *Store) UpdateActivity(ctx context.Context, id int64, e ActivityEdit) error {
-	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET name=?, description=?, sport=?, trainer=?, edited=1, updated_at=? WHERE id=?",
-		e.Name, e.Description, e.Sport, e.Trainer, time.Now().Unix(), id)
+	return s.updateActivity(ctx, id, e, true)
+}
+
+// UpdateActivityByApp changes the editable fields for an app (API). An app
+// repeats what it also sends to Strava, so this is not a user edit.
+func (s *Store) UpdateActivityByApp(ctx context.Context, id int64, e ActivityEdit) error {
+	return s.updateActivity(ctx, id, e, false)
+}
+
+func (s *Store) updateActivity(ctx context.Context, id int64, e ActivityEdit, edited bool) error {
+	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET name=?, description=?, sport=?, trainer=?, edited=MAX(edited, ?), updated_at=? WHERE id=?",
+		e.Name, e.Description, e.Sport, e.Trainer, edited, time.Now().Unix(), id)
 	if err != nil {
 		return err
 	}

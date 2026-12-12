@@ -76,6 +76,17 @@ func (s *Server) routes() {
 	m.Handle("POST /upload", s.private(s.uploadFile))
 	m.Handle("GET /settings", s.private(s.settingsPage))
 	m.Handle("POST /settings/password", s.private(s.changePassword))
+	m.Handle("POST /settings/apps", s.private(s.createApp))
+	m.Handle("POST /settings/apps/{id}/disconnect", s.private(s.disconnectApp))
+	m.Handle("POST /settings/apps/{id}/delete", s.private(s.deleteApp))
+
+	// OAuth and API for apps (Strava-compatible)
+	m.Handle("GET /oauth/authorize", s.private(s.authorize))
+	m.Handle("GET /oauth/mobile/authorize", s.private(s.authorize))
+	m.Handle("POST /oauth/authorize", s.private(s.authorizeDecision))
+	m.HandleFunc("POST /oauth/token", s.oauthToken)
+	m.HandleFunc("POST /oauth/deauthorize", s.oauthDeauthorize)
+	s.apiRoutes()
 }
 
 // ServeHTTP applies the middleware common to all requests.

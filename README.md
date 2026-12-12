@@ -22,10 +22,10 @@ Early. Working today:
 - Activity list with search and filter, and an overview with week, month and year totals and a weekly streak
 - Activity page with metrics, a map (Leaflet + OpenStreetMap), an elevation/heart rate/power/speed chart, laps,
   editing, deleting and downloading the original file
+- A Strava-compatible API for apps (see below)
 - English and German, light and dark mode, usable on a phone
 
-Planned: a Strava-compatible upload API for apps,
-power curve and personal bests, fitness and form, repeated routes and
+Planned: power curve and personal bests, fitness and form, repeated routes and
 segments, a heatmap. See [PLAN.md](PLAN.md) (German).
 
 ## Running with Docker and a Cloudflare Tunnel
@@ -72,6 +72,35 @@ rydr backup FILE        write a consistent copy of the database to FILE
 ```
 
 In Docker: `docker compose exec rydr /rydr passwd`.
+
+## Apps (Strava-compatible API)
+
+Apps that upload to Strava can upload to Rydr with little change: Rydr speaks
+the same OAuth flow and the part of Strava's API v3 that upload apps use. In the
+app, replace `https://www.strava.com` with your Rydr address.
+
+1. In Rydr, *Settings → Apps → Register an app*: give it a name and the
+   callback domain (the host of the app's redirect URI, usually `localhost`).
+   Rydr shows a client ID and a client secret – the secret only once.
+2. Enter both in the app and connect. The browser shows Rydr's consent page.
+
+| Endpoint | |
+|---|---|
+| `GET /oauth/authorize`, `GET /oauth/mobile/authorize` | consent page (needs the Rydr login) |
+| `POST /oauth/token` | `authorization_code` and `refresh_token`; access tokens last 6 hours |
+| `POST /oauth/deauthorize` | ends the connection |
+| `GET /api/v3/athlete` | |
+| `GET /api/v3/athlete/activities` | `page`, `per_page`, `before`, `after` |
+| `GET /api/v3/activities/{id}` | |
+| `PUT /api/v3/activities/{id}` | `name`, `description`, `sport_type`/`type`, `trainer` (JSON or form) |
+| `GET /api/v3/activities/{id}/streams` | `keys` (time, latlng, distance, altitude, velocity_smooth, heartrate, cadence, watts, temp), `key_by_type` |
+| `POST /api/v3/uploads` | multipart `file`, `data_type`, `name`, `description`, `external_id`, `trainer`; processed at once, so the reply already carries `activity_id` |
+| `GET /api/v3/uploads/{id}` | |
+| `GET /api/v3/athlete/routes` | empty for now |
+
+Scopes are Strava's (`read`, `activity:read`, `activity:read_all`,
+`activity:write`, …). A duplicate upload answers, as Strava does, with an
+error such as `ride.fit duplicate of /activities/123`.
 
 ## Backup
 

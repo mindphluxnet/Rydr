@@ -1,7 +1,55 @@
 {{define "here"}}/settings{{end}}
 {{define "content"}}
 <h1>{{t "Settings"}}</h1>
-<section class="card narrow">
+<div class="settings">
+<section class="card" id="apps">
+  <h2>{{t "Apps"}}</h2>
+  {{with .Data}}
+  <p class="muted">{{t "Apps such as Freewheel or Hausrunde upload rides to Rydr the same way as to Strava. Register each app here and enter the following in the app:"}}</p>
+  <p class="kv"><span>{{t "Server"}}</span> <code>{{.BaseURL}}</code></p>
+
+  {{with .NewApp}}
+  <div class="newapp" role="status">
+    <p><strong>{{tf "„%s“ is registered." .Name}}</strong> {{t "Copy the secret now – it is shown only this once."}}</p>
+    <p class="kv"><span>Client ID</span> <code>{{.ClientID}}</code></p>
+    <p class="kv"><span>Client Secret</span> <code>{{.Secret}}</code></p>
+  </div>
+  {{end}}
+  {{if .Err}}<p class="err">{{t .Err}}</p>{{end}}
+
+  {{if .Apps}}
+  <ul class="files apps">
+    {{range .Apps}}
+    <li>
+      <span>
+        <strong>{{.Name}}</strong> <span class="muted">Client ID {{.ClientID}}</span><br>
+        <span class="muted small">
+          {{if .Tokens}}{{t "connected"}}{{else}}{{t "not connected"}}{{end}}
+          · {{if .UsedAt.IsZero}}{{t "never used"}}{{else}}{{t "last used"}} {{shortDate .UsedAt}}{{end}}
+          · {{t "callback domain"}} {{.CallbackDomain}}
+        </span>
+      </span>
+      <span class="row">
+        {{if .Tokens}}<form method="post" action="/settings/apps/{{.ID}}/disconnect"><button>{{t "Disconnect"}}</button></form>{{end}}
+        <form method="post" action="/settings/apps/{{.ID}}/delete"><button class="link danger-link">{{t "Delete"}}</button></form>
+      </span>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+
+  <details {{if or .Err (not .Apps)}}open{{end}}>
+    <summary>{{t "Register an app"}}</summary>
+    <form method="post" action="/settings/apps" class="stack">
+      <label>{{t "Name"}}<input name="name" maxlength="60" placeholder="Freewheel" required></label>
+      <label>{{t "Callback domain"}} <small class="muted">({{t "as with Strava; the apps use localhost"}})</small><input name="callback_domain" value="localhost" required></label>
+      <button class="primary">{{t "Register"}}</button>
+    </form>
+  </details>
+  {{end}}
+</section>
+
+<section class="card">
   <h2>{{t "Change password"}}</h2>
   <p class="muted">{{t "Changing the password logs out all other devices."}}</p>
   <form method="post" action="/settings/password" class="stack">
@@ -12,4 +60,5 @@
     <button class="primary">{{t "Change password"}}</button>
   </form>
 </section>
+</div>
 {{end}}

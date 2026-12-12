@@ -143,7 +143,7 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("done") == "password" {
 		flash = "Password changed."
 	}
-	s.render(w, r, http.StatusOK, "settings", page{Title: "Settings", Nav: "settings", Flash: flash})
+	s.renderSettings(w, r, http.StatusOK, flash, nil)
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +160,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		msg = "The passwords don't match."
 	}
 	if msg != "" {
-		s.render(w, r, http.StatusBadRequest, "settings", page{Title: "Settings", Nav: "settings", Flash: msg})
+		s.renderSettings(w, r, http.StatusBadRequest, msg, nil)
 		return
 	}
 	hash, err := auth.HashPassword(pw)
