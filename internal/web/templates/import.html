@@ -2,7 +2,7 @@
 {{define "content"}}
 {{with .Data}}
 <h1>{{t "Strava import"}}</h1>
-<p class="lead">{{t "Takes over all activities of a Strava account export: recordings, titles, descriptions and photos. Activities already in Rydr are recognised and linked, so the import can be repeated at any time."}}</p>
+<p class="lead">{{t "Takes over all activities of a Strava account export: recordings, titles, descriptions, photos and the bikes ridden. Activities already in Rydr are recognised and linked, so the import can be repeated at any time."}}</p>
 
 <section class="card" id="job" data-running="{{.Job.Running}}"
   data-l-done="{{t "Import finished."}}" data-l-running="{{t "Importing…"}}">
@@ -19,6 +19,7 @@
     <div><dt>{{t "Failed"}}</dt><dd id="job-failed">{{.Job.Failed}}</dd></div>
   </dl>
   <p class="muted" id="job-nophoto" {{if not .Job.NoPhoto}}hidden{{end}}>{{t "Photos listed by Strava but not contained in the export (e.g. Zwift screenshots):"}} <span>{{.Job.NoPhoto}}</span></p>
+  <p class="muted" id="job-bikes" {{if not .Job.Bikes}}hidden{{end}}>{{t "Rides given the bike they were ridden on at Strava:"}} <span>{{.Job.Bikes}}</span></p>
   <p class="err" id="job-fatal" {{if not .Job.Fatal}}hidden{{end}}>{{.Job.Fatal}}</p>
   <ul class="errors" id="job-errors">{{range .Job.Errors}}<li>{{.}}</li>{{end}}</ul>
   {{else}}

@@ -24,6 +24,7 @@ type Row struct {
 	File        string   // path inside the archive, e.g. activities/123.fit.gz; may be empty
 	Media       []string // paths inside the archive
 	Tags        []string // language-independent tags such as "riding", "virtual"
+	Gear        string   // name of the bike (or shoes) used
 	// Values for activities without a file (manual entries).
 	Elapsed, Moving, Distance, Ascent float64
 }
@@ -47,6 +48,9 @@ var (
 
 // privateNoteHeaders are known names of the private note column.
 var privateNoteHeaders = []string{"Activity Private Note", "Hinweis zur Privatsphäre für Aktivitäten"}
+
+// gearHeaders are known names of the column with the bike or shoes used.
+var gearHeaders = []string{"Activity Gear", "Aktivitätsausrüstung"}
 
 // numeric columns with raw values (seconds, metres), by header in several languages.
 var numericHeaders = map[string][]string{
@@ -77,6 +81,7 @@ func ParseCSV(r io.Reader) ([]Row, error) {
 		tagCol = last
 	}
 	noteCol := headerCol(head, privateNoteHeaders)
+	gearCol := headerCol(head, gearHeaders)
 	// Numbers: Strava has a localized summary column first and a raw one later
 	// with the same name; take the last one.
 	num := map[string]int{}
@@ -100,7 +105,8 @@ func ParseCSV(r io.Reader) ([]Row, error) {
 		if err != nil {
 			return nil, fmt.Errorf("activities.csv line %d: %w", i+2, err)
 		}
-		row := Row{ID: id, Start: start, Name: get(colName), Type: get(colType), Description: get(colDescription), File: get(fileCol)}
+		row := Row{ID: id, Start: start, Name: get(colName), Type: get(colType), Description: get(colDescription), File: get(fileCol),
+			Gear: get(gearCol)}
 		if note := get(noteCol); note != "" {
 			if row.Description != "" {
 				row.Description += "\n\n"

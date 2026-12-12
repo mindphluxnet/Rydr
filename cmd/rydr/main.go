@@ -185,8 +185,8 @@ func importStrava(ctx context.Context, in *ingest.Ingester, st *store.Store, zip
 	for _, e := range p.Errors {
 		fmt.Println("error:", e)
 	}
-	fmt.Printf("%d new, %d linked to existing, %d imported before, %d failed, %d photos (%d listed but not in the export)\n",
-		p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, p.NoPhoto)
+	fmt.Printf("%d new, %d linked to existing, %d imported before, %d failed, %d photos (%d listed but not in the export), %d rides given their bike\n",
+		p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, p.NoPhoto, p.Bikes)
 	if err != nil {
 		log.Fatal(err)
 	}

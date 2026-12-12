@@ -96,6 +96,7 @@ func TestImportGerman(t *testing.T) {
 		"activities/102.gpx":    gpx(start.Add(24 * time.Hour)),
 		"media/a.jpg":           photo(),
 		"media/b.jpg":           append(photo(), 0), // different bytes, second photo
+		"bikes.csv":             []byte("Fahrradname,Fahrradmarke,Fahrradmodell,Fahrrad-Standardsportarten\nAltes Rad,,,\"\"\nRad,Marke,Modell,Radfahren\n"),
 	}
 	zipPath := buildZip(t, deHeader, rows, files)
 
@@ -104,7 +105,7 @@ func TestImportGerman(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Total != 3 || p.Added != 2 || p.Linked != 1 || p.Failed != 0 || p.Photos != 2 || !last.Finished {
+	if p.Total != 3 || p.Added != 2 || p.Linked != 1 || p.Failed != 0 || p.Photos != 2 || p.Bikes != 1 || !last.Finished {
 		t.Fatalf("%+v", p)
 	}
 
@@ -114,6 +115,10 @@ func TestImportGerman(t *testing.T) {
 	}
 	if a.Name != "Weserrunde" || a.Description != "Schön, windig\n\nNotiz" || a.Sport != "Ride" || a.Trainer {
 		t.Errorf("101: %q %q %s %v", a.Name, a.Description, a.Sport, a.Trainer)
+	}
+	bikes, _ := st.Bikes(ctx)
+	if len(bikes) != 2 || bikes[1].Name != "Rad" || !bikes[1].Default || a.BikeID != bikes[1].ID {
+		t.Errorf("bikes %+v, ride on %d", bikes, a.BikeID)
 	}
 	ps, _ := st.Photos(ctx, a.ID)
 	if len(ps) != 2 || ps[0].Caption != "Am See" {
@@ -130,9 +135,17 @@ func TestImportGerman(t *testing.T) {
 		t.Fatalf("103: %+v %v", manual, err)
 	}
 
-	// Running it again changes nothing.
+	if linked.BikeID != 0 {
+		t.Error("virtual ride without gear got a bike")
+	}
+
+	// Running it again changes nothing, and keeps a bike the user chose.
+	st.SetActivityBike(ctx, a.ID, bikes[0].ID)
 	p, err = im.Run(ctx, zipPath, func(Progress) {})
-	if err != nil || p.Skipped != 3 || p.Added+p.Linked+p.Photos != 0 {
+	if a, _ := st.Activity(ctx, a.ID); a.BikeID != bikes[0].ID {
+		t.Error("the user's bike was replaced")
+	}
+	if err != nil || p.Skipped != 3 || p.Added+p.Linked+p.Photos+p.Bikes != 0 {
 		t.Fatalf("second run: %+v %v", p, err)
 	}
 	_, total, _ := st.Activities(ctx, store.Filter{})

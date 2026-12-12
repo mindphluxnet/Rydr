@@ -29,6 +29,7 @@ type Progress struct {
 	Failed   int      `json:"failed"`
 	Photos   int      `json:"photos"`  // photos added
 	NoPhoto  int      `json:"nophoto"` // photos listed in the CSV but not contained in the export
+	Bikes    int      `json:"bikes"`   // rides given the bike named on Strava
 	Current  string   `json:"current"`
 	Errors   []string `json:"errors"`
 	Running  bool     `json:"running"`
@@ -81,6 +82,10 @@ func (im *Importer) Run(ctx context.Context, zipPath string, report func(Progres
 		return finish(err)
 	}
 	captions := readCaptions(files["media.csv"])
+	bk, err := im.loadBikes(ctx, files)
+	if err != nil {
+		return finish(err)
+	}
 	p.Total = len(rows)
 	report(p)
 
@@ -96,6 +101,11 @@ func (im *Importer) Run(ctx context.Context, zipPath string, report func(Progres
 			p.addError(row, err)
 		} else if a != nil {
 			im.addPhotos(ctx, a, row, files, captions, &p)
+			if ok, err := bk.assign(ctx, a, row.Gear); err != nil {
+				p.addError(row, fmt.Errorf("bike: %w", err))
+			} else if ok {
+				p.Bikes++
+			}
 		}
 		p.Done++
 		report(p)

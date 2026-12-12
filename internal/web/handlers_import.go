@@ -163,8 +163,8 @@ func (s *Server) importStart(w http.ResponseWriter, r *http.Request) {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("strava import %s: %v", name, err)
 		}
-		log.Printf("strava import %s: %d new, %d linked, %d skipped, %d failed, %d photos in %s",
-			name, p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, time.Since(started).Round(time.Second))
+		log.Printf("strava import %s: %d new, %d linked, %d skipped, %d failed, %d photos, %d bikes given in %s",
+			name, p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, p.Bikes, time.Since(started).Round(time.Second))
 		analysis.Backfill(s.baseCtx, s.store) // manual activities and links
 	}()
 	if r.Header.Get("Accept") == "application/json" {

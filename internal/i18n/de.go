@@ -148,7 +148,7 @@ var de = map[string]string{
 
 	// Strava import
 	"Strava import": "Strava-Import",
-	"Takes over all activities of a Strava account export: recordings, titles, descriptions and photos. Activities already in Rydr are recognised and linked, so the import can be repeated at any time.": "Übernimmt alle Aktivitäten aus dem Strava-Datenexport: Aufzeichnungen, Titel, Beschreibungen und Fotos. Was schon in Rydr ist, wird erkannt und verknüpft – der Import lässt sich jederzeit wiederholen.",
+	"Takes over all activities of a Strava account export: recordings, titles, descriptions, photos and the bikes ridden. Activities already in Rydr are recognised and linked, so the import can be repeated at any time.": "Übernimmt alle Aktivitäten aus dem Strava-Datenexport: Aufzeichnungen, Titel, Beschreibungen, Fotos und die benutzten Fahrräder. Was schon in Rydr ist, wird erkannt und verknüpft – der Import lässt sich jederzeit wiederholen.",
 	"Import finished.": "Import abgeschlossen.",
 	"Importing…":       "Import läuft …",
 	"Progress":         "Fortschritt",
@@ -392,5 +392,6 @@ var de = map[string]string{
 	"Show all":                                    "Alle zeigen",
 	"e.g. Road bike":                              "z. B. Rennrad",
 	"last ridden":                                 "zuletzt gefahren",
-	"optional":                                    "optional",
+	"Rides given the bike they were ridden on at Strava:": "Radfahrten, die ihr Fahrrad von Strava bekommen haben:",
+	"optional": "optional",
 }
