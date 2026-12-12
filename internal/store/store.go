@@ -247,6 +247,11 @@ var migrations = []string{
 	CREATE INDEX activity_parts_hash ON activity_parts(file_hash);
 	CREATE INDEX activity_parts_start ON activity_parts(start_time);
 	CREATE UNIQUE INDEX activity_parts_strava ON activity_parts(strava_id) WHERE strava_id IS NOT NULL;`,
+
+	// 7: activities uploaded by an app whose file names no device carry the app's name.
+	`UPDATE activities SET device = (SELECT a.name FROM uploads u JOIN apps a ON a.id = u.app_id
+			WHERE u.activity_id = activities.id ORDER BY u.id LIMIT 1)
+		WHERE device = '' AND EXISTS (SELECT 1 FROM uploads u JOIN apps a ON a.id = u.app_id WHERE u.activity_id = activities.id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

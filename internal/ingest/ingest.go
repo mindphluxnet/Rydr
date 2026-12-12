@@ -41,6 +41,7 @@ type Options struct {
 	Description string
 	Sport       string
 	Trainer     *bool
+	Device      string // used when the file names no device, e.g. the uploading app
 	Lang        string // language of the generated default name
 }
 
@@ -77,6 +78,9 @@ func (in *Ingester) Import(ctx context.Context, data []byte, o Options) (Result,
 	sa.Source = o.Source
 	if sa.Source == "" {
 		sa.Source = "upload"
+	}
+	if sa.Device == "" {
+		sa.Device = o.Device
 	}
 	sa.ExternalID = o.ExternalID
 	sa.StravaID = o.StravaID

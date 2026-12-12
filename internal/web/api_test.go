@@ -139,7 +139,8 @@ func TestStravaCompatibleAPI(t *testing.T) {
 		t.Fatal("upload status", polled)
 	}
 	st, act, _ := a.do("PUT", fmt.Sprint("/api/v3/activities/", id), strings.NewReader(`{"sport_type":"VirtualRide","trainer":true,"gear_id":"none"}`), "application/json")
-	if st != 200 || act["sport_type"] != "VirtualRide" || act["trainer"] != true || act["gear_id"] != nil || act["name"] != "Training 28km" {
+	if st != 200 || act["sport_type"] != "VirtualRide" || act["trainer"] != true || act["gear_id"] != nil || act["name"] != "Training 28km" ||
+		act["device_name"] != "Hausrunde" { // the file names no device: credited to the app
 		t.Fatal("put", st, act)
 	}
 	// A virtual world has no place on a map of the real one.

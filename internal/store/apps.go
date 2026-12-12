@@ -70,6 +70,11 @@ func (s *Store) AppByClientID(ctx context.Context, clientID string) (*App, error
 	return scanApp(s.DB.QueryRowContext(ctx, "SELECT "+appCols+" FROM apps WHERE client_id = ?", clientID))
 }
 
+// AppByID finds an app by its id.
+func (s *Store) AppByID(ctx context.Context, id int64) (*App, error) {
+	return scanApp(s.DB.QueryRowContext(ctx, "SELECT "+appCols+" FROM apps WHERE id = ?", id))
+}
+
 // DeleteApp removes an app with all its tokens.
 func (s *Store) DeleteApp(ctx context.Context, id int64) error {
 	_, err := s.DB.ExecContext(ctx, "DELETE FROM apps WHERE id = ?", id)

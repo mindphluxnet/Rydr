@@ -256,6 +256,10 @@ func (s *Server) apiUpload(w http.ResponseWriter, r *http.Request) {
 	if v := r.FormValue("sport_type"); slices.Contains(i18n.Sports, v) {
 		o.Sport = v
 	}
+	// A file without a device name, such as Hausrunde's, is credited to the app.
+	if app, err := s.store.AppByID(r.Context(), t.AppID); err == nil {
+		o.Device = app.Name
+	}
 	u := store.Upload{AppID: t.AppID, ExternalID: o.ExternalID}
 	res, err := s.ingest.Import(r.Context(), data, o)
 	switch {
