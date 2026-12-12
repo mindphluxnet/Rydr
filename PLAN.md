@@ -40,7 +40,7 @@ selbst willen. Wo Fachbegriffe nötig sind (FTP, Form), erklärt die Seite sie i
   Repo, BSD). Die Diagramme sind eigenes SVG, ohne Diagramm-Bibliothek. Taugt fürs Handy (Fotos gleich nach der
   Fahrt) und hat einen dunklen Modus.
 - Sprachen Englisch und Deutsch, die Browser-Sprache entscheidet. Code und Kommentare auf Englisch.
-- Lizenz: AGPL-3.0 wie Freewheel (Entscheidung beim Veröffentlichen).
+- Lizenz: AGPL-3.0 wie Freewheel (entschieden am 12.12.2026).
 - Das Docker-Image ist ein einziges statisches Programm auf `distroless`, etwa 20 MB groß und mit wenig RAM.
 
 ## 3. Daten

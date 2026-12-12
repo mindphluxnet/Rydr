@@ -88,5 +88,7 @@ To check the parsers against your own files:
 
 ## Licence
 
-Not decided yet (planned: AGPL-3.0). Leaflet is included under its BSD-2-Clause licence
-(`internal/web/static/vendor/leaflet/LICENSE`).
+Rydr is free software under the [GNU Affero General Public License v3.0](LICENSE).
+If you run a modified version as a network service, you have to offer its source code to its users.
+
+Leaflet is included under its BSD-2-Clause licence (`internal/web/static/vendor/leaflet/LICENSE`).
