@@ -68,7 +68,7 @@ type passRow struct {
 type routeData struct {
 	Tabs  []tab
 	R     *store.Route
-	Map   mapData
+	Map   *mapData // nil in a virtual world, where a map of the real one shows nothing
 	Chart string
 	Rows  []passRow
 	Run   bool
@@ -94,7 +94,11 @@ func (s *Server) routePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	family := track.Family(rt.Sport)
-	d := routeData{Tabs: routeTabs(lang, "/routes"), R: rt, Map: s.mapData(rt.Polyline), Run: family == "run" || family == "walk"}
+	d := routeData{Tabs: routeTabs(lang, "/routes"), R: rt, Run: family == "run" || family == "walk"}
+	if analysis.Outdoor(&store.Activity{Sport: rt.Sport, Trainer: rt.Trainer}) {
+		m := s.mapData(rt.Polyline)
+		d.Map = &m
+	}
 	// ranked by moving time
 	rank := map[int64]int{}
 	for _, a := range acts {
@@ -198,7 +202,7 @@ type segmentData struct {
 	Tabs  []tab
 	G     *store.Segment
 	Grade string
-	Map   mapData
+	Map   *mapData // nil for segments indoors and in virtual worlds
 	Chart string
 	Rows  []passRow
 	Run   bool
@@ -218,8 +222,12 @@ func (s *Server) segmentPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
-	d := segmentData{Tabs: routeTabs(lang, "/segments"), G: g, Grade: grade(lang, g), Map: s.mapData(g.Polyline),
+	d := segmentData{Tabs: routeTabs(lang, "/segments"), G: g, Grade: grade(lang, g),
 		Run: g.Family == "run" || g.Family == "walk"}
+	if g.Outdoor {
+		m := s.mapData(g.Polyline)
+		d.Map = &m
+	}
 	var latest time.Time
 	for _, e := range efs {
 		if e.When.After(latest) {

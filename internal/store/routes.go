@@ -79,6 +79,7 @@ type Route struct {
 	Name     string // as named by the user, or the most used activity name
 	Named    bool
 	Sport    string
+	Trainer  bool // of the latest activity
 	Count    int
 	Distance float64 // of the latest activity
 	Polyline string  // of the latest activity
@@ -91,7 +92,7 @@ type Route struct {
 const routeQuery = `SELECT r.id, r.name,
 	COALESCE((SELECT name FROM activities WHERE route_id = r.id GROUP BY name ORDER BY COUNT(*) DESC, MAX(start_time) DESC LIMIT 1), ''),
 	(SELECT COUNT(*) FROM activities WHERE route_id = r.id),
-	l.sport, l.distance, l.polyline, l.start_time, l.id,
+	l.sport, l.trainer, l.distance, l.polyline, l.start_time, l.id,
 	(SELECT MIN(moving_time) FROM activities WHERE route_id = r.id),
 	(SELECT id FROM activities WHERE route_id = r.id ORDER BY moving_time LIMIT 1)
 	FROM routes r JOIN activities l ON l.id = (SELECT id FROM activities WHERE route_id = r.id ORDER BY start_time DESC LIMIT 1)`
@@ -101,7 +102,7 @@ func scanRoute(sc scanner) (*Route, error) {
 	var auto string
 	var last int64
 	var best sql.NullFloat64
-	if err := sc.Scan(&r.ID, &r.Name, &auto, &r.Count, &r.Sport, nan{&r.Distance}, &r.Polyline, &last, &r.LastID, &best, &r.BestID); err != nil {
+	if err := sc.Scan(&r.ID, &r.Name, &auto, &r.Count, &r.Sport, &r.Trainer, nan{&r.Distance}, &r.Polyline, &last, &r.LastID, &best, &r.BestID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}

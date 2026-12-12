@@ -161,6 +161,7 @@ type activityData struct {
 	Laps    []store.Lap
 	Photos  []*store.Photo
 	Streams map[string]bool // which channels exist
+	Map     bool // a track in the real world, not on a trainer or in a virtual world
 	Tiles   string
 	Attrib  string
 	Edit    bool
@@ -204,7 +205,7 @@ func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
-	d := activityData{A: a, Photos: ps, Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
+	d := activityData{A: a, Photos: ps, Map: a.HasMap() && analysis.Outdoor(a), Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
 	if len(laps) > 1 {
 		d.Laps = laps
 	}

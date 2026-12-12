@@ -18,7 +18,7 @@
   <div><dt>{{t "Activities"}}</dt><dd>{{.R.Count}}</dd></div>
   <div><dt>{{t "Best time"}}</dt><dd>{{dur .R.Best}}</dd></div>
 </dl>
-{{template "lineMap" .Map}}
+{{with .Map}}{{template "lineMap" .}}{{end}}
 {{if .Chart}}
 <section class="card insight">
   <h2>{{t "Moving time over time"}}</h2>

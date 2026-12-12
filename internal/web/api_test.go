@@ -142,6 +142,10 @@ func TestStravaCompatibleAPI(t *testing.T) {
 	if st != 200 || act["sport_type"] != "VirtualRide" || act["trainer"] != true || act["gear_id"] != nil || act["name"] != "Training 28km" {
 		t.Fatal("put", st, act)
 	}
+	// A virtual world has no place on a map of the real one.
+	if _, body := get(t, c, fmt.Sprint(ts.URL, "/activities/", id)); strings.Contains(body, `id="map"`) || !strings.Contains(body, `id="chart"`) {
+		t.Fatal("map shown for a virtual ride")
+	}
 	if st, _, _ := a.do("PUT", fmt.Sprint("/api/v3/activities/", id), strings.NewReader(`{"sport_type":"Teleport"}`), "application/json"); st != 400 {
 		t.Fatal("bad sport accepted", st)
 	}

@@ -21,7 +21,7 @@
   <div><dt>{{t "Passes"}}</dt><dd>{{.G.Count}}</dd></div>
 </dl>
 {{if .G.ActivityID}}<p class="muted small">{{t "Marked on"}} <a href="/activities/{{.G.ActivityID}}">{{t "this activity"}}</a>.</p>{{end}}
-{{template "lineMap" .Map}}
+{{with .Map}}{{template "lineMap" .}}{{end}}
 {{if .Chart}}
 <section class="card insight">
   <h2>{{t "Time over time"}}</h2>
