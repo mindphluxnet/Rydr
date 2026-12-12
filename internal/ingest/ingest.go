@@ -172,21 +172,45 @@ func (in *Ingester) Reprocess(ctx context.Context, id int64) error {
 	if old.FilePath == "" {
 		return nil
 	}
-	data, err := os.ReadFile(in.Store.Path(old.FilePath))
+	parts, err := in.Store.Parts(ctx, id)
 	if err != nil {
 		return err
 	}
-	a, _, raw, err := formats.Decode(data, old.FileFormat)
+	a, hash, err := in.decode(old.FilePath, old.FileFormat)
 	if err != nil {
 		return fmt.Errorf("activity %d: %w", id, err)
 	}
+	if len(parts) > 0 {
+		all := []*track.Activity{a}
+		for _, p := range parts {
+			pa, _, err := in.decode(p.FilePath, p.FileFormat)
+			if err != nil {
+				return fmt.Errorf("activity %d, part %d: %w", id, p.Index, err)
+			}
+			all = append(all, pa)
+		}
+		a = track.Join(all...)
+	}
 	sa := in.build(a)
 	sa.ID = id
-	sum := sha256.Sum256(raw)
-	sa.FileHash = hex.EncodeToString(sum[:])
+	sa.FileHash = hash
 	if err := in.Store.ReplaceComputed(ctx, sa, a.Samples, a.Laps); err != nil {
 		return err
 	}
 	sa.Sport, sa.Trainer, sa.Name, sa.FTPTest, sa.RouteID = old.Sport, old.Trainer, old.Name, old.FTPTest, old.RouteID
 	return analysis.Update(ctx, in.Store, sa)
+}
+
+// decode parses a stored original and returns it with the hash of its content.
+func (in *Ingester) decode(rel, format string) (*track.Activity, string, error) {
+	data, err := os.ReadFile(in.Store.Path(rel))
+	if err != nil {
+		return nil, "", err
+	}
+	a, _, raw, err := formats.Decode(data, format)
+	if err != nil {
+		return nil, "", err
+	}
+	sum := sha256.Sum256(raw)
+	return a, hex.EncodeToString(sum[:]), nil
 }

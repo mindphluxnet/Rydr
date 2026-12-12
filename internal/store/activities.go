@@ -172,8 +172,15 @@ func (s *Store) ReplaceComputed(ctx context.Context, a *Activity, samples []trac
 		return err
 	}
 	defer tx.Rollback()
+	if err := replaceComputed(ctx, tx, a, samples, laps); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func replaceComputed(ctx context.Context, tx *sql.Tx, a *Activity, samples []track.Sample, laps []track.Lap) error {
 	m := &a.Summary
-	_, err = tx.ExecContext(ctx, `UPDATE activities SET start_time=?, utc_offset=?, device=?,
+	_, err := tx.ExecContext(ctx, `UPDATE activities SET start_time=?, utc_offset=?, device=?,
 		distance=?, moving_time=?, elapsed_time=?, ascent=?, descent=?, avg_speed=?, max_speed=?, avg_hr=?, max_hr=?, avg_cadence=?,
 		avg_power=?, max_power=?, np=?, work_kj=?, calories=?, avg_temp=?, polyline=?, min_lat=?, min_lon=?, max_lat=?, max_lon=?,
 		file_hash=?, updated_at=? WHERE id=?`,
@@ -185,10 +192,7 @@ func (s *Store) ReplaceComputed(ctx context.Context, a *Activity, samples []trac
 	if err != nil {
 		return err
 	}
-	if err := writeDetails(ctx, tx, a.ID, a.Start, samples, laps); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return writeDetails(ctx, tx, a.ID, a.Start, samples, laps)
 }
 
 // Activity returns one activity.
@@ -266,14 +270,16 @@ func (s *Store) Activities(ctx context.Context, f Filter) ([]*Activity, int, err
 // the same file, or the same kind of sport starting within a minute.
 func (s *Store) FindDuplicate(ctx context.Context, hash string, start time.Time, sport string) (int64, bool, error) {
 	var id int64
-	err := s.DB.QueryRowContext(ctx, "SELECT id FROM activities WHERE file_hash = ? AND file_hash != '' LIMIT 1", hash).Scan(&id)
+	err := s.DB.QueryRowContext(ctx, `SELECT id FROM activities WHERE file_hash = ? AND file_hash != ''
+		UNION ALL SELECT activity_id FROM activity_parts WHERE file_hash = ? AND file_hash != '' LIMIT 1`, hash, hash).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, false, err
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT id, sport FROM activities WHERE start_time BETWEEN ? AND ?", start.Unix()-60, start.Unix()+60)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, sport FROM activities WHERE start_time BETWEEN ?1 AND ?2
+		UNION ALL SELECT activity_id, sport FROM activity_parts WHERE start_time BETWEEN ?1 AND ?2`, start.Unix()-60, start.Unix()+60)
 	if err != nil {
 		return 0, false, err
 	}
@@ -397,9 +403,11 @@ func stravaID(id int64) any {
 	return id
 }
 
-// ActivityByStravaID finds the activity imported from (or linked to) a Strava activity.
+// ActivityByStravaID finds the activity imported from (or linked to) a Strava
+// activity, also when that is now part of a joined activity.
 func (s *Store) ActivityByStravaID(ctx context.Context, stravaID int64) (*Activity, error) {
-	return scanActivity(s.DB.QueryRowContext(ctx, "SELECT "+activityCols+" FROM activities WHERE strava_id = ?", stravaID))
+	return scanActivity(s.DB.QueryRowContext(ctx, "SELECT "+activityCols+` FROM activities WHERE strava_id = ?1
+		OR id = (SELECT activity_id FROM activity_parts WHERE strava_id = ?1)`, stravaID))
 }
 
 // LinkStrava connects an existing activity with its Strava counterpart. Unless

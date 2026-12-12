@@ -125,6 +125,14 @@ var de = map[string]string{
 	"Delete activity":  "Aktivität löschen",
 	"The activity and its original file will be deleted for good.": "Die Aktivität und ihre Originaldatei werden endgültig gelöscht.",
 	"Delete for good": "Endgültig löschen",
+	"The activity and its original files will be deleted for good.": "Die Aktivität und ihre Originaldateien werden endgültig gelöscht.",
+	"Original file %d": "Originaldatei %d",
+
+	// joining activities
+	"Join activities": "Aktivitäten zusammenführen",
+	"For an outing recorded in more than one part, e.g. after a breakdown. Distance and moving time count only what was recorded; the gap between the parts shows as a pause. The earlier activity keeps its title.": "Für eine Tour, die in mehreren Teilen aufgezeichnet wurde, etwa nach einer Panne. Distanz und Bewegungszeit zählen nur, was aufgezeichnet wurde; die Lücke zwischen den Teilen gilt als Pause. Die frühere Aktivität behält ihren Titel.",
+	"Join with this activity":            "Mit dieser Aktivität zusammenführen",
+	"These activities cannot be joined.": "Diese Aktivitäten lassen sich nicht zusammenführen.",
 
 	// photos
 	"Add photos":                "Fotos hinzufügen",

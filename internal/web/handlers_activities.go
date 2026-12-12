@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -17,9 +18,11 @@ import (
 	"rydr/internal/analysis"
 	"rydr/internal/formats"
 	"rydr/internal/i18n"
+	"rydr/internal/ingest"
 	"rydr/internal/photos"
 	"rydr/internal/stats"
 	"rydr/internal/store"
+	"rydr/internal/track"
 )
 
 type dashData struct {
@@ -157,14 +160,16 @@ func (s *Server) activityFromPath(w http.ResponseWriter, r *http.Request) (*stor
 }
 
 type activityData struct {
-	A       *store.Activity
-	Laps    []store.Lap
-	Photos  []*store.Photo
-	Streams map[string]bool // which channels exist
-	Map     bool // a track in the real world, not on a trainer or in a virtual world
-	Tiles   string
-	Attrib  string
-	Edit    bool
+	A        *store.Activity
+	Laps     []store.Lap
+	Photos   []*store.Photo
+	Streams  map[string]bool // which channels exist
+	Map      bool            // a track in the real world, not on a trainer or in a virtual world
+	Tiles    string
+	Attrib   string
+	Edit     bool
+	Parts    []store.Part      // recordings joined in after the activity's own file
+	JoinWith []*store.Activity // the activities just before and after that it can be joined with
 
 	Badges     []badge
 	PowerZones []zoneRow
@@ -208,6 +213,13 @@ func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
 	d := activityData{A: a, Photos: ps, Map: a.HasMap() && analysis.Outdoor(a), Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
 	if len(laps) > 1 {
 		d.Laps = laps
+	}
+	if d.Parts, err = s.store.Parts(r.Context(), a.ID); err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if d.Edit {
+		d.JoinWith = s.joinCandidates(r.Context(), a)
 	}
 	s.addInsights(r.Context(), i18n.FromRequest(r), &d)
 	s.render(w, r, http.StatusOK, "activity", page{Title: a.Name, Nav: "activities", Data: d})
@@ -277,16 +289,72 @@ func (s *Server) activityStreams(w http.ResponseWriter, r *http.Request) {
 
 var unsafeChars = regexp.MustCompile(`[^\p{L}\p{N}._-]+`)
 
+// joinCandidates returns the activities right before and after a that it can
+// be joined with.
+func (s *Server) joinCandidates(ctx context.Context, a *store.Activity) []*store.Activity {
+	family := track.Family(a.Sport)
+	var out []*store.Activity
+	for _, f := range []store.Filter{{Family: family, Before: a.Start, Limit: 1}, {Family: family, After: a.Start, Ascending: true, Limit: 1}} {
+		as, _, err := s.store.Activities(ctx, f)
+		if err != nil {
+			log.Printf("activity %d: %v", a.ID, err)
+			return nil
+		}
+		for _, b := range as {
+			if ingest.Joinable(a, b) {
+				out = append(out, b)
+			}
+		}
+	}
+	return out
+}
+
+func (s *Server) activityJoin(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	other, err := strconv.ParseInt(r.FormValue("with"), 10, 64)
+	if err != nil {
+		s.fail(w, r, http.StatusBadRequest, "These activities cannot be joined.")
+		return
+	}
+	id, err := s.ingest.Join(r.Context(), a.ID, other)
+	switch {
+	case errors.Is(err, ingest.ErrNoJoin) || errors.Is(err, store.ErrNotFound):
+		s.fail(w, r, http.StatusBadRequest, "These activities cannot be joined.")
+		return
+	case err != nil:
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/activities/%d", id), http.StatusSeeOther)
+}
+
 func (s *Server) activityOriginal(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.activityFromPath(w, r)
 	if !ok {
 		return
 	}
-	if a.FilePath == "" {
+	file, format := a.FilePath, a.FileFormat
+	if n, err := strconv.Atoi(r.URL.Query().Get("part")); err == nil && n > 0 {
+		parts, err := s.store.Parts(r.Context(), a.ID)
+		if err != nil {
+			s.fail(w, r, http.StatusInternalServerError, err.Error())
+			return
+		}
+		file = ""
+		for _, p := range parts {
+			if p.Index == n {
+				file, format = p.FilePath, p.FileFormat
+			}
+		}
+	}
+	if file == "" {
 		s.fail(w, r, http.StatusNotFound, "This activity has no file.")
 		return
 	}
-	data, err := os.ReadFile(s.store.Path(a.FilePath))
+	data, err := os.ReadFile(s.store.Path(file))
 	if err == nil {
 		data, err = formats.Unpack(data)
 	}
@@ -294,7 +362,11 @@ func (s *Server) activityOriginal(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
-	name := a.Local().Format("2006-01-02") + "_" + strings.Trim(unsafeChars.ReplaceAllString(a.Name, "_"), "_") + "." + a.FileFormat
+	name := a.Local().Format("2006-01-02") + "_" + strings.Trim(unsafeChars.ReplaceAllString(a.Name, "_"), "_")
+	if q := r.URL.Query().Get("part"); file != a.FilePath {
+		name += "_" + q
+	}
+	name += "." + format
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	w.Write(data)
@@ -345,12 +417,22 @@ func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
+	parts, err := s.store.Parts(r.Context(), a.ID)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if err := s.store.DeleteActivity(r.Context(), a.ID); err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if a.FilePath != "" {
 		if err := os.Remove(s.store.Path(a.FilePath)); err != nil {
+			log.Printf("delete activity %d: %v", a.ID, err)
+		}
+	}
+	for _, p := range parts {
+		if err := os.Remove(s.store.Path(p.FilePath)); err != nil {
 			log.Printf("delete activity %d: %v", a.ID, err)
 		}
 	}

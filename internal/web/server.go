@@ -63,6 +63,7 @@ func (s *Server) routes() {
 	m.Handle("GET /activities/{id}/original", s.private(s.activityOriginal))
 	m.Handle("POST /activities/{id}", s.private(s.activityEdit))
 	m.Handle("POST /activities/{id}/delete", s.private(s.activityDelete))
+	m.Handle("POST /activities/{id}/join", s.private(s.activityJoin))
 	m.Handle("GET /photos/{id}/{size}", s.private(s.photoFile))
 	m.Handle("POST /activities/{id}/photos", s.private(s.photoUpload))
 	m.Handle("POST /photos/{id}/delete", s.private(s.photoDelete))

@@ -12,7 +12,8 @@
   </div>
   <div class="actions">
     <a class="button" href="/activities/{{$a.ID}}?edit#edit">{{t "Edit"}}</a>
-    {{if $a.FilePath}}<a class="button" href="/activities/{{$a.ID}}/original">{{t "Original file"}}</a>{{end}}
+    {{if $a.FilePath}}{{if .Parts}}<a class="button" href="/activities/{{$a.ID}}/original">{{tf "Original file %d" 1}}</a>{{range .Parts}}
+    <a class="button" href="/activities/{{$a.ID}}/original?part={{.Index}}">{{tf "Original file %d" (inc .Index)}}</a>{{end}}{{else}}<a class="button" href="/activities/{{$a.ID}}/original">{{t "Original file"}}</a>{{end}}{{end}}
     <form id="photo-upload" class="inline" data-url="/activities/{{$a.ID}}/photos" data-l-busy="{{t "Uploading photo %d of %d…"}}" data-l-err="{{t "failed"}}">
       <input type="file" id="photo-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
       <label for="photo-files" class="button">{{t "Add photos"}}</label>
@@ -156,10 +157,21 @@
     {{end}}
   </ul>
   {{end}}
+  {{if .JoinWith}}
+  <h3>{{t "Join activities"}}</h3>
+  <p class="muted small">{{t "For an outing recorded in more than one part, e.g. after a breakdown. Distance and moving time count only what was recorded; the gap between the parts shows as a pause. The earlier activity keeps its title."}}</p>
+  {{range .JoinWith}}
+  <form method="post" action="/activities/{{$a.ID}}/join" class="row">
+    <input type="hidden" name="with" value="{{.ID}}">
+    <span><a href="/activities/{{.ID}}">{{.Name}}</a> <span class="muted">· {{clock .Local}}{{if has .Distance}} · {{km .Distance}}{{end}}</span></span>
+    <button>{{t "Join with this activity"}}</button>
+  </form>
+  {{end}}
+  {{end}}
   <details class="danger">
     <summary>{{t "Delete activity"}}</summary>
     <form method="post" action="/activities/{{$a.ID}}/delete">
-      <p>{{t "The activity and its original file will be deleted for good."}}</p>
+      <p>{{if .Parts}}{{t "The activity and its original files will be deleted for good."}}{{else}}{{t "The activity and its original file will be deleted for good."}}{{end}}</p>
       <button class="danger">{{t "Delete for good"}}</button>
     </form>
   </details>

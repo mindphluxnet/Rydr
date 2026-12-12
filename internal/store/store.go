@@ -228,6 +228,25 @@ var migrations = []string{
 		PRIMARY KEY (segment_id, activity_id, start_offset)
 	);
 	CREATE INDEX segment_efforts_activity ON segment_efforts(activity_id);`,
+
+	// 6: further recordings joined into an activity, such as the second half of
+	// a ride recorded in two parts. The activity's own file is the first part.
+	`CREATE TABLE activity_parts (
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		idx INTEGER NOT NULL, -- 1, 2, … in the order of their start
+		start_time INTEGER NOT NULL,
+		sport TEXT NOT NULL,
+		source TEXT NOT NULL DEFAULT '',
+		external_id TEXT NOT NULL DEFAULT '',
+		strava_id INTEGER,
+		file_path TEXT NOT NULL,
+		file_format TEXT NOT NULL,
+		file_hash TEXT NOT NULL,
+		PRIMARY KEY (activity_id, idx)
+	);
+	CREATE INDEX activity_parts_hash ON activity_parts(file_hash);
+	CREATE INDEX activity_parts_start ON activity_parts(start_time);
+	CREATE UNIQUE INDEX activity_parts_strava ON activity_parts(strava_id) WHERE strava_id IS NOT NULL;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

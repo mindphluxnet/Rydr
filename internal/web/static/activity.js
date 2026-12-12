@@ -8,6 +8,10 @@
   const nf = (d) => new Intl.NumberFormat(D.lang, { maximumFractionDigits: d, minimumFractionDigits: d });
   const f0 = nf(0), f1 = nf(1);
   const SVG = 'http://www.w3.org/2000/svg';
+  const metres = (la1, lo1, la2, lo2) => {
+    const r = Math.PI / 180, x = (lo2 - lo1) * r * Math.cos((la1 + la2) * r / 2), y = (la2 - la1) * r;
+    return 6371000 * Math.hypot(x, y);
+  };
 
   const pace = (v) => {
     if (!v || v < 0.3) return '–';
@@ -57,16 +61,34 @@
     // --- map ---
     let marker = null, map = null;
     const mapEl = document.getElementById('map');
+    // The track as lines: it breaks where the position jumps without the
+    // distance following, as between the parts of a joined activity.
+    const lines = (a, b) => {
+      const out = [];
+      let cur = [], last = -1;
+      for (let i = a; i <= b; i++) {
+        if (s.lat[i] == null || s.lon[i] == null) continue;
+        if (last >= 0) {
+          const jump = metres(s.lat[last], s.lon[last], s.lat[i], s.lon[i]);
+          const went = s.dist ? s.dist[i] - s.dist[last] : jump;
+          if (jump > 200 && !(went > jump / 2)) { if (cur.length > 1) out.push(cur); cur = []; }
+        }
+        cur.push([s.lat[i], s.lon[i]]);
+        last = i;
+      }
+      if (cur.length > 1) out.push(cur);
+      return out;
+    };
     if (mapEl && s.lat && window.L) {
-      const pts = [];
-      for (let i = 0; i < n; i++) if (s.lat[i] != null && s.lon[i] != null) pts.push([s.lat[i], s.lon[i]]);
+      const segs = lines(0, n - 1);
+      const pts = segs.flat();
       if (pts.length > 1) {
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0f766e';
         map = L.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.25 });
         // OSM blocks browser tile requests without a Referer, but the page sends none
         // (Referrer-Policy: same-origin). For tiles, send the origin only – never the path.
         L.tileLayer(D.tiles, { attribution: D.attrib, maxZoom: 18, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(map);
-        const line = L.polyline(pts, { color: accent, weight: 4, opacity: 0.9 }).addTo(map);
+        const line = L.polyline(segs, { color: accent, weight: 4, opacity: 0.9 }).addTo(map);
         map.fitBounds(line.getBounds(), { padding: [24, 24] });
         const dot = (p, c) => L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
         dot(pts[0], '#16a34a');
@@ -226,11 +248,9 @@
       selBox.hidden = false;
       document.getElementById('sel-hint').hidden = true;
       if (map && s.lat) {
-        const pts = [];
-        for (let i = a; i <= b; i++) if (s.lat[i] != null) pts.push([s.lat[i], s.lon[i]]);
         if (selLine) selLine.remove();
         const c = getComputedStyle(document.documentElement).getPropertyValue('--s2').trim() || '#f47230';
-        selLine = L.polyline(pts, { color: c, weight: 6, opacity: 0.95 }).addTo(map);
+        selLine = L.polyline(lines(a, b), { color: c, weight: 6, opacity: 0.95 }).addTo(map);
       }
     }
     function clearSel() {

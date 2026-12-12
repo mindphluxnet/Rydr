@@ -78,8 +78,9 @@ func staticFS() http.Handler {
 
 func funcs(lang string) template.FuncMap {
 	return template.FuncMap{
-		"t":  func(s string) string { return i18n.T(lang, s) },
-		"tf": func(f string, a ...any) string { return i18n.Tf(lang, f, a...) },
+		"t":   func(s string) string { return i18n.T(lang, s) },
+		"tf":  func(f string, a ...any) string { return i18n.Tf(lang, f, a...) },
+		"inc": func(i int) int { return i + 1 },
 		"num": func(v float64, dec int) string {
 			return i18n.Number(lang, v, dec)
 		},
