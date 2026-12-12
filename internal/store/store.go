@@ -309,8 +309,14 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 	return err
 }
 
-// Backup writes a consistent copy of the database to path.
+// Backup writes a consistent copy of the database to path, replacing an
+// older copy only once the new one is complete.
 func (s *Store) Backup(ctx context.Context, path string) error {
-	_, err := s.DB.ExecContext(ctx, "VACUUM INTO ?", path)
-	return err
+	tmp := path + ".tmp"
+	os.Remove(tmp) // left over from an interrupted backup; VACUUM INTO refuses existing files
+	if _, err := s.DB.ExecContext(ctx, "VACUUM INTO ?", tmp); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, path)
 }
