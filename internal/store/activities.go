@@ -31,6 +31,8 @@ type Activity struct {
 	FileHash                       string
 	StravaID                       int64 // 0: not from Strava
 	Edited                         bool  // the user changed name, description or sport
+	FTPTest                        int   // FTPRamp or FTP20, 0 for none
+	RouteID                        int64 // 0: on no known route
 	CreatedAt, UpdatedAt           time.Time
 }
 
@@ -68,7 +70,7 @@ func null(f float64) any {
 const activityCols = `id, start_time, utc_offset, sport, trainer, name, description, source, COALESCE(external_id, ''), device,
 	distance, moving_time, elapsed_time, ascent, descent, avg_speed, max_speed, avg_hr, max_hr, avg_cadence,
 	avg_power, max_power, np, work_kj, calories, avg_temp, polyline, min_lat, min_lon, max_lat, max_lon,
-	file_path, file_format, file_hash, COALESCE(strava_id, 0), edited, created_at, updated_at`
+	file_path, file_format, file_hash, COALESCE(strava_id, 0), edited, created_at, updated_at, ftp_test, COALESCE(route_id, 0)`
 
 type scanner interface{ Scan(...any) error }
 
@@ -81,7 +83,7 @@ func scanActivity(r scanner) (*Activity, error) {
 		nan{&s.Distance}, nan{&s.MovingTime}, nan{&s.ElapsedTime}, nan{&s.Ascent}, nan{&s.Descent}, nan{&s.AvgSpeed}, nan{&s.MaxSpeed},
 		nan{&s.AvgHR}, nan{&s.MaxHR}, nan{&s.AvgCadence}, nan{&s.AvgPower}, nan{&s.MaxPower}, nan{&s.NP}, nan{&s.WorkKJ},
 		nan{&s.Calories}, nan{&s.AvgTemp}, &a.Polyline, nan{&a.MinLat}, nan{&a.MinLon}, nan{&a.MaxLat}, nan{&a.MaxLon},
-		&a.FilePath, &a.FileFormat, &a.FileHash, &a.StravaID, &a.Edited, &created, &updated)
+		&a.FilePath, &a.FileFormat, &a.FileHash, &a.StravaID, &a.Edited, &created, &updated, &a.FTPTest, &a.RouteID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

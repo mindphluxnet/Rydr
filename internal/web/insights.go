@@ -24,6 +24,9 @@ import (
 type profile struct {
 	FTP, Weight, MaxHR, GoalKm   float64
 	FTPEstimated, MaxHREstimated bool
+	FTPSource                    string // analysis.FTPManual, FTPTest, FTPEstimate
+	FTPTest                      *store.FTPTestResult
+	ftp                          *analysis.FTPTimeline
 	// as entered, for the form
 	FTPText, WeightText, MaxHRText, GoalText string
 }
@@ -49,11 +52,17 @@ func (s *Server) profile(ctx context.Context) profile {
 	p.Weight, p.WeightText = get("weight")
 	p.MaxHR, p.MaxHRText = get("max_hr")
 	p.GoalKm, p.GoalText = get("goal_km")
-	if p.FTP <= 0 {
-		// 95 % of the best 20 minutes of the last year, the usual rule of thumb
-		if recs, err := s.store.PowerRecords(ctx, store.Span{From: time.Now().AddDate(-1, 0, 0)}); err == nil {
-			if r, ok := recs[1200]; ok {
-				p.FTP, p.FTPEstimated = math.Round(r.Value*0.95), true
+	// the FTP in force now: entered, from the latest test, or estimated
+	if tl, tests, err := s.ftpTimeline(ctx); err == nil {
+		p.ftp = tl
+		p.FTP, p.FTPSource = tl.At(time.Now())
+		p.FTPEstimated = p.FTPSource != analysis.FTPManual
+		if p.FTPSource == analysis.FTPTest {
+			p.FTPTest = &tests[len(tests)-1]
+			for i := range tests {
+				if !tests[i].Start.After(time.Now()) {
+					p.FTPTest = &tests[i]
+				}
 			}
 		}
 	}
@@ -78,8 +87,18 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request) {
 			vals[i] = strconv.FormatFloat(v, 'f', -1, 64)
 		}
 	}
+	now := time.Now()
 	for i, k := range profileKeys {
-		if err := s.store.SetSetting(r.Context(), k.key, vals[i]); err != nil {
+		err := s.store.SetSetting(r.Context(), k.key, vals[i])
+		if err == nil && k.key != "goal_km" {
+			// kept with the date, so older activities keep the values of their time
+			v, perr := parseNum(vals[i])
+			if perr != nil {
+				v = math.NaN()
+			}
+			err = s.store.SetProfileValue(r.Context(), k.key, v, now)
+		}
+		if err != nil {
 			s.fail(w, r, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -145,7 +164,8 @@ type badge struct {
 	Rank     int
 	What     string // "5 min", "20 km", "Longest ride"
 	Value    string
-	Year     int // 0: all time
+	Year     int    // 0: all time
+	Kind     string // "", "route" or "segment": a place among all rides there
 	Activity *store.Activity
 }
 
@@ -226,6 +246,60 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 					v = i18n.Number(lang, c.v/1000, 1) + " km"
 				}
 				out = append(out, badge{Rank: 1, What: i18n.T(lang, c.what), Value: v, Year: local.Year()})
+			}
+		}
+	}
+	// the route and segments: places at the time among at least three
+	if a.RouteID != 0 {
+		if rt, err := s.store.Route(ctx, a.RouteID); err == nil {
+			if acts, err := s.store.RouteActivities(ctx, a.RouteID); err == nil {
+				rank, n := 1, 0
+				for _, o := range acts {
+					if o.Start.After(a.Start) || math.IsNaN(o.MovingTime) {
+						continue
+					}
+					n++
+					if o.ID != a.ID && o.MovingTime < a.MovingTime {
+						rank++
+					}
+				}
+				if n >= 3 && rank <= 3 {
+					out = append(out, badge{Rank: rank, What: rt.Name, Value: i18n.Duration(a.MovingTime), Kind: "route"})
+				}
+			}
+		}
+	}
+	if efs, err := s.store.ActivityEfforts(ctx, a.ID); err == nil {
+		seen := map[int64]bool{}
+		for _, e := range efs {
+			if seen[e.SegmentID] {
+				continue // the fastest pass of this activity is enough
+			}
+			all, err := s.store.SegmentEfforts(ctx, e.SegmentID) // fastest first
+			if err != nil {
+				continue
+			}
+			rank, n, mine := 0, 0, 0
+			for _, o := range all {
+				if o.When.After(a.Start) {
+					continue
+				}
+				n++
+				if o.ActivityID == a.ID && mine == 0 {
+					mine = n
+				}
+			}
+			rank = mine
+			seen[e.SegmentID] = true
+			if n >= 3 && rank > 0 && rank <= 3 {
+				best := e.Secs
+				for _, o := range all {
+					if o.ActivityID == a.ID {
+						best = o.Secs
+						break
+					}
+				}
+				out = append(out, badge{Rank: rank, What: e.Name, Value: i18n.Duration(best), Kind: "segment"})
 			}
 		}
 	}
@@ -327,23 +401,28 @@ type lineSeries struct {
 	Cls    string       `json:"cls"` // s1…s8, or ref for a reference line
 	Pts    [][2]float64 `json:"pts"`
 	Labels []string     `json:"labels"`
+	Step   bool         `json:"step,omitempty"` // holds each value until the next
 }
 
 type lineChart struct {
-	Kind  string `json:"kind"`
-	Label string `json:"label"`
-	X     struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Height int    `json:"height,omitempty"`
+	X      struct {
 		Log   bool     `json:"log"`
 		Min   float64  `json:"min"`
 		Max   float64  `json:"max"`
 		Ticks [][2]any `json:"ticks"`
 	} `json:"x"`
 	Y struct {
-		Unit string `json:"unit"`
+		Unit   string `json:"unit"`
+		NoZero bool   `json:"nozero,omitempty"` // the axis starts near the smallest value
 	} `json:"y"`
 	Series  []lineSeries `json:"series"`
 	Hover   [][2]any     `json:"hover"` // x, title
 	EndDots bool         `json:"endDots"`
+	Dots    bool         `json:"dots,omitempty"`  // a marker on every point
+	Bands   [][4]any     `json:"bands,omitempty"` // from, to, class, label
 }
 
 func toJSON(v any) string {
@@ -404,10 +483,51 @@ func (s *Server) addInsights(ctx context.Context, lang string, d *activityData) 
 	a := d.A
 	d.Profile = s.profile(ctx)
 	d.Badges = s.badges(ctx, lang, a)
+	// the FTP of the day: zones and load as they were then
+	if d.Profile.ftp != nil {
+		var src string
+		d.FTP, src = d.Profile.ftp.At(a.Start.Add(-time.Second)) // a test sets the FTP for what follows
+		switch src {
+		case analysis.FTPEstimate:
+			d.FTPNote = i18n.T(lang, "estimated")
+		case analysis.FTPTest:
+			d.FTPNote = i18n.T(lang, "from FTP test")
+		}
+	}
+	if tr, err := s.training(ctx, d.Profile); err == nil {
+		d.Load, d.HasLoad = tr.Loads[a.ID]
+	}
+	d.CanMark = a.HasMap()
+	if a.RouteID != 0 {
+		if rt, err := s.store.Route(ctx, a.RouteID); err == nil {
+			d.Route = rt
+			if acts, err := s.store.RouteActivities(ctx, a.RouteID); err == nil {
+				d.RouteRank = 1
+				for _, o := range acts {
+					if o.ID != a.ID && o.MovingTime < a.MovingTime {
+						d.RouteRank++
+					}
+				}
+			}
+		}
+	}
+	if efs, err := s.store.ActivityEfforts(ctx, a.ID); err == nil {
+		for _, e := range efs {
+			g, err := s.store.Segment(ctx, e.SegmentID)
+			if err != nil {
+				continue
+			}
+			d.Efforts = append(d.Efforts, effortRow{
+				SegmentID: e.SegmentID, Name: e.Name, Time: i18n.Duration(e.Secs),
+				Speed: speedText(lang, track.Family(a.Sport), g.Distance/e.Secs),
+				Power: optNum(lang, e.AvgPower, " W"), HR: optNum(lang, e.AvgHR, " bpm"), Rank: e.Rank, Of: e.Of,
+			})
+		}
+	}
 	if st, err := s.store.Streams(ctx, a.ID); err == nil && st != nil {
 		t := st.Channels["time"]
 		if p, ok := st.Channels["power"]; ok {
-			d.PowerZones = zones(lang, t, p, analysis.PowerZones, d.Profile.FTP, "W", powerZoneNames)
+			d.PowerZones = zones(lang, t, p, analysis.PowerZones, d.FTP, "W", powerZoneNames)
 		}
 		if hr, ok := st.Channels["hr"]; ok {
 			d.HRZones = zones(lang, t, hr, analysis.HRZones, d.Profile.MaxHR, "bpm", hrZoneNames)
@@ -435,4 +555,23 @@ func (s *Server) addInsights(ctx context.Context, lang string, d *activityData) 
 		curveSeries(lang, i18n.T(lang, "This activity"), "s1", mine),
 		curveSeries(lang, i18n.T(lang, "Best of the 90 days before"), "ref", before),
 	})
+}
+
+// speedText is a speed in km/h, or a pace for runs and walks.
+func speedText(lang, family string, v float64) string {
+	if math.IsNaN(v) || v <= 0 {
+		return "–"
+	}
+	if family == "run" || family == "walk" {
+		return i18n.Duration(1000/v) + " /km"
+	}
+	return i18n.Number(lang, v*3.6, 1) + " km/h"
+}
+
+// optNum formats a value that may be missing.
+func optNum(lang string, v float64, unit string) string {
+	if math.IsNaN(v) || v <= 0 {
+		return ""
+	}
+	return i18n.Number(lang, v, 0) + unit
 }

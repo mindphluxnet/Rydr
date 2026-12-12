@@ -1,0 +1,15 @@
+{{define "here"}}/segments{{end}}
+{{define "content"}}
+{{with .Data}}
+{{template "routeTabs" .Tabs}}
+<p class="muted">{{t "Mark a stretch on an activity's chart to make it a segment, such as your favourite climb. Rydr then finds every pass over it, in all past and future activities."}}</p>
+{{if .Segments}}
+<div class="scroll"><table class="records">
+  <thead><tr><th>{{t "Segment"}}</th><th>{{t "Distance"}}</th><th>{{t "Gradient"}}</th><th>{{t "Passes"}}</th><th>{{t "Best time"}}</th></tr></thead>
+  <tbody>{{range .Segments}}<tr><th scope="row"><a href="/segments/{{.ID}}">{{.Name}}</a></th><td>{{km .Distance}}</td><td>{{.Grade}}</td><td>{{.Count}}</td><td>{{.Best}}</td></tr>{{end}}</tbody>
+</table></div>
+{{else}}
+<section class="card"><p class="muted">{{t "No segments yet."}}</p></section>
+{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,34 @@
+{{define "head"}}<link rel="stylesheet" href="{{static "vendor/leaflet/leaflet.css"}}">{{end}}
+{{define "here"}}/segments/{{.Data.G.ID}}{{end}}
+{{define "content"}}
+{{with .Data}}
+{{template "routeTabs" .Tabs}}
+<div class="titlebar">
+  <h1>{{.G.Name}}</h1>
+  <details class="rename">
+    <summary>{{t "Edit"}}</summary>
+    <form method="post" action="/segments/{{.G.ID}}/name" class="row">
+      <input name="name" value="{{.G.Name}}" maxlength="100" required aria-label="{{t "Name"}}">
+      <button>{{t "Save"}}</button>
+    </form>
+    <form method="post" action="/segments/{{.G.ID}}/delete"><button class="link danger-link">{{t "Delete segment"}}</button></form>
+  </details>
+</div>
+<dl class="stats">
+  <div><dt>{{t "Distance"}}</dt><dd>{{km .G.Distance}}</dd></div>
+  <div><dt>{{t "Elevation gain"}}</dt><dd>{{meters .G.Ascent}}</dd></div>
+  <div><dt>{{t "Gradient"}}</dt><dd>{{.Grade}}</dd></div>
+  <div><dt>{{t "Passes"}}</dt><dd>{{.G.Count}}</dd></div>
+</dl>
+{{if .G.ActivityID}}<p class="muted small">{{t "Marked on"}} <a href="/activities/{{.G.ActivityID}}">{{t "this activity"}}</a>.</p>{{end}}
+{{template "lineMap" .Map}}
+{{if .Chart}}
+<section class="card insight">
+  <h2>{{t "Time over time"}}</h2>
+  <div class="chart-box" data-chart="{{.Chart}}"></div>
+</section>
+{{end}}
+{{template "passes" .}}
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "map.js"}}"></script><script src="{{static "charts.js"}}"></script>{{end}}

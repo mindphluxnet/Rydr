@@ -1,0 +1,31 @@
+{{define "head"}}<link rel="stylesheet" href="{{static "vendor/leaflet/leaflet.css"}}">{{end}}
+{{define "here"}}/routes/{{.Data.R.ID}}{{end}}
+{{define "content"}}
+{{with .Data}}
+{{template "routeTabs" .Tabs}}
+<div class="titlebar">
+  <h1>{{.R.Name}}</h1>
+  <details class="rename">
+    <summary>{{t "Rename"}}</summary>
+    <form method="post" action="/routes/{{.R.ID}}/name" class="row">
+      <input name="name" value="{{if .R.Named}}{{.R.Name}}{{end}}" maxlength="100" placeholder="{{.R.Name}}" aria-label="{{t "Name"}}">
+      <button>{{t "Save"}}</button>
+    </form>
+  </details>
+</div>
+<dl class="stats">
+  <div><dt>{{t "Distance"}}</dt><dd>{{km .R.Distance}}</dd></div>
+  <div><dt>{{t "Activities"}}</dt><dd>{{.R.Count}}</dd></div>
+  <div><dt>{{t "Best time"}}</dt><dd>{{dur .R.Best}}</dd></div>
+</dl>
+{{template "lineMap" .Map}}
+{{if .Chart}}
+<section class="card insight">
+  <h2>{{t "Moving time over time"}}</h2>
+  <div class="chart-box" data-chart="{{.Chart}}"></div>
+</section>
+{{end}}
+{{template "passes" .}}
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "map.js"}}"></script><script src="{{static "charts.js"}}"></script>{{end}}

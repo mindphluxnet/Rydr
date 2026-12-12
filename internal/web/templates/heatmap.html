@@ -1,0 +1,14 @@
+{{define "head"}}<link rel="stylesheet" href="{{static "vendor/leaflet/leaflet.css"}}">{{end}}
+{{define "here"}}/heatmap{{end}}
+{{define "content"}}
+{{with .Data}}
+{{template "routeTabs" .Tabs}}
+<div class="heat-filters">
+  <nav class="filters small" aria-label="{{t "Sport"}}">{{range .Families}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <nav class="filters small" aria-label="{{t "Year"}}">{{range .Years}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+</div>
+<div id="heatmap" class="map heat" data-map="heat" data-src="{{.Src}}" data-tiles="{{.Map.Tiles}}" data-attrib="{{.Map.Attrib}}"></div>
+<p class="muted small" id="heat-count" data-text="{{t "%d activities outdoors"}}"></p>
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "map.js"}}"></script>{{end}}

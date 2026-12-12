@@ -51,7 +51,7 @@ selbst willen. Wo Fachbegriffe nötig sind (FTP, Form), erklärt die Seite sie i
 | `streams` | Zeitreihen je Aktivität (Zeit, Lage, Höhe, Strecke, Tempo, Puls, Trittfrequenz, Leistung, Temperatur), spaltenweise, komprimiert |
 | `photos` | Datei, Aufnahmezeit, Lage (aus EXIF, sonst über die Zeit aus der Spur), Bildunterschrift, Reihenfolge |
 | `efforts` | Bestwerte je Aktivität: Leistung über 5 s … 60 min, Zeit über 1/5/10/20/40/100 km (Lauf: 1/5/10 km, Halbmarathon) |
-| `profile_history` | FTP, Gewicht, Max-Puls mit Gültigkeitsdatum; Auswertungen nehmen den Wert, der am Tag der Aktivität galt |
+| `profile_history` | FTP, Gewicht, Max-Puls mit Gültigkeitsdatum; Auswertungen nehmen den Wert, der am Tag der Aktivität galt (bisher die FTP; Max-Puls und Gewicht noch der aktuelle Wert) |
 | `segments`, `segment_efforts` | eigene Segmente und alle Durchfahrten |
 | `routes` | automatisch erkannte „gleiche Strecken“ und ihre Fahrten |
 | `tokens`, `sessions`, `oauth_codes` | Anmeldung |
@@ -182,7 +182,20 @@ Tokens; Import; Sprache; Passwort)
    - nebenbei: Zwift schreibt Speichermüll als Gerätenamen in FIT-Dateien; der wird jetzt verworfen
      (`rydr reprocess` bereinigt den Bestand)
    - noch offen aus §5: Rolle/virtuell getrennt filterbar, „zweitschnellste Hausrunde“ (braucht gleiche Strecken, M5)
-5. **Auswertung II:** Fitness und Form, FTP-Verlauf, gleiche Strecken, Segmente, Heatmap.
+5. ✅ **Auswertung II** (12.12.2026):
+   - Belastung je Aktivität (100 = eine Stunde an der Schwelle): aus NP und der FTP des Tages, ohne Leistung
+     aus dem Puls (gegen 90 % des Maximalpulses, Ruhepuls 60), sonst geschätzt aus Dauer und Sportart
+   - Fitness (42 Tage), Ermüdung (7 Tage) und Form mit Bereichen auf „Fortschritt“, Formkarte auf der Übersicht
+   - Profilwerte (FTP, Gewicht, max. Puls) mit Gültigkeitsdatum (`profile_history`); FTP-Tests (Rampe: 75 % der
+     besten Minute, 20 min: 95 %) markierbar beim Bearbeiten, „Rampentest“ im Namen wird erkannt; dazwischen
+     und davor geschätzt; FTP-Verlauf mit W/kg
+   - gleiche Strecken von selbst erkannt (Start/Ziel ≤ 300 m, Länge ±10 %, gleiche Richtung, ≥ 90 % gemeinsame
+     50-m-Zellen); Seite je Strecke mit Zeitverlauf und Rangliste, umbenennbar
+   - Segmente: Abschnitt im Diagramm der Aktivität mit der Maus markieren (zeigt auch Summen der Auswahl),
+     Abgleich mit allen bisherigen und künftigen Aktivitäten derselben Art (draußen bzw. Rolle/virtuell)
+   - Abzeichen für Platz 1–3 auf Strecken und Segmenten
+   - Heatmap aller Outdoor-Aktivitäten, nach Sportart und Jahr filterbar
+   - mit dem echten Bestand: 11 Strecken, Analyse aller 149 Aktivitäten in 0,45 s
 6. **Veröffentlichungsreif:** README (Einrichtung mit Cloudflare Tunnel), Englisch und Deutsch, Backup-Anleitung,
    Lizenz.
 

@@ -182,6 +182,52 @@ var migrations = []string{
 	);
 	CREATE INDEX distance_bests_meters ON distance_bests(meters, secs);
 	ALTER TABLE activities ADD COLUMN analyzed INTEGER NOT NULL DEFAULT 0;`,
+
+	// 5: profile values with the date they apply from, FTP tests, heart rate sums
+	// for the training load, repeated routes and segments.
+	`CREATE TABLE profile_history (
+		key TEXT NOT NULL,     -- ftp, weight, max_hr
+		at INTEGER NOT NULL,   -- unix time from which the value applies
+		value REAL,            -- NULL: from here on estimated again
+		PRIMARY KEY (key, at)
+	);
+	INSERT INTO profile_history (key, at, value)
+		SELECT key, 0, CAST(value AS REAL) FROM settings WHERE key IN ('ftp', 'weight', 'max_hr') AND value <> '';
+	ALTER TABLE activities ADD COLUMN ftp_test INTEGER NOT NULL DEFAULT 0; -- 1 ramp test, 2 20-minute test
+	UPDATE activities SET ftp_test = 1 WHERE lower(name) LIKE '%ramp%test%';
+	-- heart rate over moving samples: seconds, sum of HR·s and of HR²·s
+	ALTER TABLE activities ADD COLUMN hr_secs REAL;
+	ALTER TABLE activities ADD COLUMN hr_sum REAL;
+	ALTER TABLE activities ADD COLUMN hr_sq REAL;
+	CREATE TABLE routes (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL
+	);
+	ALTER TABLE activities ADD COLUMN route_id INTEGER REFERENCES routes(id) ON DELETE SET NULL;
+	CREATE INDEX activities_route ON activities(route_id);
+	CREATE TABLE segments (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		family TEXT NOT NULL,
+		polyline TEXT NOT NULL,
+		distance REAL NOT NULL,
+		ascent REAL NOT NULL DEFAULT 0,
+		outdoor INTEGER NOT NULL DEFAULT 1, -- matched only with activities outdoors (1) or indoors/virtual (0)
+		min_lat REAL NOT NULL, min_lon REAL NOT NULL, max_lat REAL NOT NULL, max_lon REAL NOT NULL,
+		activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL, -- where it was marked
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE segment_efforts (
+		segment_id INTEGER NOT NULL REFERENCES segments(id) ON DELETE CASCADE,
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		start_offset REAL NOT NULL, -- seconds after the activity start
+		secs REAL NOT NULL,
+		avg_power REAL,
+		avg_hr REAL,
+		PRIMARY KEY (segment_id, activity_id, start_offset)
+	);
+	CREATE INDEX segment_efforts_activity ON segment_efforts(activity_id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

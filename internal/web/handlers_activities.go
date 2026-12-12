@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"rydr/internal/analysis"
 	"rydr/internal/formats"
 	"rydr/internal/i18n"
 	"rydr/internal/photos"
@@ -31,6 +32,10 @@ type dashData struct {
 	Goal                        float64 // yearly goal in metres
 	GoalPct                     float64
 	GoalPlan                    float64 // metres the goal asks for by today
+	Today                       analysis.Day
+	HasForm                     bool
+	FormState                   string
+	FormChart                   string // fitness of the last 90 days
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +73,26 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		d.Recent, _, err = s.store.Activities(ctx, store.Filter{Limit: 6})
 	}
 	if err == nil {
-		d.Fresh = s.freshBests(ctx, i18n.FromRequest(r))
+		lang := i18n.FromRequest(r)
+		d.Fresh = s.freshBests(ctx, lang)
+		if tr, terr := s.training(ctx, s.profile(ctx)); terr == nil && len(tr.Days) > 0 {
+			d.Today, d.HasForm = tr.Days[len(tr.Days)-1], true
+			d.FormState = i18n.T(lang, formState(d.Today.Form()))
+			days := tr.Days[max(0, len(tr.Days)-90):]
+			var c lineChart
+			c.Kind, c.Label, c.Height = "line", i18n.T(lang, "Fitness"), 130
+			c.X.Min, c.X.Max = dayNum(days[0].Date), dayNum(days[len(days)-1].Date)
+			c.X.Ticks = dateTicks(lang, days[0].Date, days[len(days)-1].Date)
+			ser := lineSeries{Name: i18n.T(lang, "Fitness"), Cls: "s1"}
+			for _, x := range days {
+				n := dayNum(x.Date)
+				ser.Pts = append(ser.Pts, [2]float64{n, round1(x.Fitness)})
+				ser.Labels = append(ser.Labels, i18n.Number(lang, x.Fitness, 0))
+				c.Hover = append(c.Hover, [2]any{n, i18n.ShortDate(lang, x.Date)})
+			}
+			c.Series = []lineSeries{ser}
+			d.FormChart = toJSON(c)
+		}
 	}
 	if err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
@@ -146,6 +170,23 @@ type activityData struct {
 	HRZones    []zoneRow
 	CurveChart string // power curve of the activity against the 90 days before
 	Profile    profile
+
+	FTP       float64 // in force at the start
+	FTPNote   string  // where it comes from, if not entered
+	Load      activityLoad
+	HasLoad   bool
+	Route     *store.Route
+	RouteRank int // by moving time, among all rides of the route
+	Efforts   []effortRow
+	CanMark   bool // a segment can be marked on the chart
+}
+
+type effortRow struct {
+	SegmentID   int64
+	Name        string
+	Time, Speed string
+	Power, HR   string
+	Rank, Of    int
 }
 
 func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
@@ -282,6 +323,12 @@ func (s *Server) activityEdit(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.UpdateActivity(r.Context(), a.ID, e); err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if k, err := strconv.Atoi(r.FormValue("ftp_test")); err == nil && k >= 0 && k <= store.FTP20 && k != a.FTPTest {
+		if err := s.store.SetFTPTest(r.Context(), a.ID, k); err != nil {
+			s.fail(w, r, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 	s.reanalyze(r.Context(), a.ID) // the sport decides what counts outdoors
 	http.Redirect(w, r, fmt.Sprintf("/activities/%d", a.ID), http.StatusSeeOther)

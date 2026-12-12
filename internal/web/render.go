@@ -22,7 +22,7 @@ import (
 var assets embed.FS
 
 // pages are parsed together with layout.html, once per language.
-var pages = []string{"setup", "login", "dashboard", "activities", "activity", "progress", "upload", "import", "settings", "authorize", "error"}
+var pages = []string{"setup", "login", "dashboard", "activities", "activity", "progress", "routes", "route", "segments", "segment", "heatmap", "upload", "import", "settings", "authorize", "error"}
 
 type templates map[string]map[string]*template.Template // lang → page → template
 
@@ -127,8 +127,15 @@ func funcs(lang string) template.FuncMap {
 		},
 		"add": func(a, b int) int { return a + b },
 		"sub": func(a, b float64) float64 { return a - b },
-		"zoneArgs": func(title string, rows []zoneRow, ref string, est bool) map[string]any {
-			return map[string]any{"Title": title, "Rows": rows, "Ref": ref, "Estimated": est}
+		"loadShort": func(src string) string {
+			return i18n.T(lang, map[string]string{"power": "from power", "hr": "from heart rate", "estimate": "estimated"}[src])
+		},
+		"loadSource": func(src string) string {
+			return i18n.T(lang, map[string]string{"power": "Computed from normalized power and the FTP of the day",
+				"hr": "Computed from heart rate against 90 % of the maximum heart rate", "estimate": "Estimated from duration and sport"}[src])
+		},
+		"zoneArgs": func(title string, rows []zoneRow, ref string, note string) map[string]any {
+			return map[string]any{"Title": title, "Rows": rows, "Ref": ref, "Note": note}
 		},
 		"mb": func(b int64) float64 { return float64(b) / (1 << 20) },
 		// thumbnail size, for layout before the image loads

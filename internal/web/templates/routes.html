@@ -1,0 +1,26 @@
+{{define "here"}}/routes{{end}}
+{{define "content"}}
+{{with .Data}}
+{{template "routeTabs" .Tabs}}
+<p class="muted">{{t "Rydr finds routes you have ridden or run more than once by itself: same start and finish, same way, at least 90 % on the same roads."}}</p>
+{{if .Routes}}
+<div class="list">
+{{range .Routes}}
+<a class="act" href="/routes/{{.ID}}">
+  <div class="thumb">{{routeSVG .Polyline 96 64}}</div>
+  <div class="what">
+    <strong>{{.Name}}</strong>
+    <span class="muted">{{sport .Sport}} · {{tf "%d times" .Count}} · {{t "last"}} {{shortDate .Last}}</span>
+  </div>
+  <dl class="nums">
+    <div><dt>{{t "Distance"}}</dt><dd>{{km .Distance}}</dd></div>
+    <div><dt>{{t "Best time"}}</dt><dd>{{dur .Best}}</dd></div>
+  </dl>
+</a>
+{{end}}
+</div>
+{{else}}
+<section class="card"><p class="muted">{{t "No route found twice yet."}}</p></section>
+{{end}}
+{{end}}
+{{end}}

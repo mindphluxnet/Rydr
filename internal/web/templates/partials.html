@@ -28,14 +28,26 @@
 {{define "recordCell"}}<td>{{if .ID}}<a href="/activities/{{.ID}}" title="{{.Title}}">{{.Value}}</a>{{if .Sub}} <span class="sub muted small">{{.Sub}}</span>{{end}}{{else}}<span class="muted">{{.Value}}</span>{{end}}</td>{{end}}
 
 {{define "badges"}}{{if .}}<ul class="badges">{{range .}}<li class="badge r{{.Rank}}"><span class="medal" aria-hidden="true">{{if eq .Rank 1}}🥇{{else if eq .Rank 2}}🥈{{else}}🥉{{end}}</span>
-  <span><strong>{{.What}}</strong> {{.Value}}<br><span class="muted small">{{if eq .Rank 1}}{{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}{{else}}{{if .Year}}{{tf "Place %d in %d" .Rank .Year}}{{else}}{{tf "Place %d of all time" .Rank}}{{end}}{{end}}</span></span></li>{{end}}</ul>{{end}}{{end}}
+  <span><strong>{{.What}}</strong> {{.Value}}<br><span class="muted small">{{if .Kind}}{{if eq .Rank 1}}{{t "Fastest time"}}{{else}}{{tf "Place %d" .Rank}}{{end}}{{else if eq .Rank 1}}{{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}{{else}}{{if .Year}}{{tf "Place %d in %d" .Rank .Year}}{{else}}{{tf "Place %d of all time" .Rank}}{{end}}{{end}}</span></span></li>{{end}}</ul>{{end}}{{end}}
 
 {{define "zones"}}<section class="card">
   <h2>{{.Title}}</h2>
-  <p class="muted small">{{.Ref}}{{if .Estimated}} · {{t "estimated"}} · <a href="/settings#profile">{{t "enter"}}</a>{{end}}</p>
+  <p class="muted small">{{.Ref}}{{if .Note}} · {{.Note}} · <a href="/settings#profile">{{t "enter"}}</a>{{end}}</p>
   <table class="zones">
     {{range $i, $z := .Rows}}<tr><th scope="row">{{$z.Name}}<br><span class="muted small">{{$z.Range}}</span></th>
       <td class="zone-bar"><svg width="100%" height="12" aria-hidden="true"><rect class="z" x="0" y="0" height="12" rx="3" width="{{printf "%.1f" $z.Bar}}%"></rect></svg></td>
       <td class="num">{{durShort $z.Secs}}<br><span class="muted small">{{num $z.Pct 0}} %</span></td></tr>{{end}}
   </table>
+</section>{{end}}
+
+{{define "routeTabs"}}<nav class="tabs" aria-label="{{t "Routes"}}">{{range .}}<a href="{{.URL}}" {{if .On}}aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+
+{{define "lineMap"}}<div class="map" data-map="line" data-lines="{{.Lines}}" data-tiles="{{.Tiles}}" data-attrib="{{.Attrib}}"></div>{{end}}
+
+{{define "passes"}}<section class="card insight">
+  <h2>{{t "All passes"}}</h2>
+  <div class="scroll"><table class="records">
+    <thead><tr><th>{{t "Place"}}</th><th>{{t "Date"}}</th><th>{{t "Activity"}}</th><th>{{t "Time"}}</th><th>{{if .Run}}{{t "Pace"}}{{else}}{{t "Speed"}}{{end}}</th>{{if .Power}}<th>{{t "Power"}}</th>{{end}}<th>{{t "Heart rate"}}</th></tr></thead>
+    <tbody>{{$power := .Power}}{{range .Rows}}<tr{{if .Latest}} class="latest"{{end}}><td>{{if le .Rank 3}}{{if eq .Rank 1}}🥇{{else if eq .Rank 2}}🥈{{else}}🥉{{end}} {{end}}{{.Rank}}</td><td>{{.Date}}</td><td><a href="/activities/{{.ID}}">{{.Name}}</a></td><td>{{.Time}}</td><td>{{.Speed}}</td>{{if $power}}<td>{{.Power}}</td>{{end}}<td>{{.HR}}</td></tr>{{end}}</tbody>
+  </table></div>
 </section>{{end}}

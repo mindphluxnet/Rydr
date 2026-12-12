@@ -59,14 +59,14 @@
   }
   const hideTip = () => { tip.hidden = true; };
 
-  // Clean tick values for 0…max.
-  function niceTicks(max, count = 4) {
-    if (!(max > 0)) return [0, 1];
-    const raw = max / count;
+  // Clean tick values covering min…max (min ≤ 0).
+  function niceTicks(max, count = 4, min = 0) {
+    if (!(max > min)) return [min, min + 1];
+    const raw = (max - min) / count;
     const mag = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
     const out = [];
-    for (let v = 0; v <= max + step * 0.001; v += step) out.push(v);
+    for (let v = Math.floor(min / step) * step; v <= max + step * 0.001; v += step) out.push(Math.round(v / step) * step);
     if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
     return out;
   }
@@ -98,11 +98,29 @@
     const x0 = lx(spec.x.min);
     const x1 = lx(spec.x.max);
     const X = (v) => m.l + ((lx(v) - x0) / (x1 - x0)) * pw;
-    let ymax = 0;
-    for (const s of spec.series) for (const p of s.pts) ymax = Math.max(ymax, p[1]);
-    const ticks = niceTicks(ymax);
-    const Y = (v) => m.t + ph - (v / ticks[ticks.length - 1]) * ph;
+    let ymax = 0, ymin = 0;
+    for (const s of spec.series) for (const p of s.pts) { ymax = Math.max(ymax, p[1]); ymin = Math.min(ymin, p[1]); }
+    if (spec.y && spec.y.nozero) {
+      // changes matter more than the distance from zero: start below the smallest value
+      let lo = Infinity;
+      for (const s of spec.series) for (const p of s.pts) lo = Math.min(lo, p[1]);
+      ymin = Math.max(0, lo - Math.max((ymax - lo) * 0.3, ymax * 0.02));
+    }
+    for (const b of spec.bands || []) { ymax = Math.max(ymax, Math.min(b[1], ymax * 1.2 + 5)); }
+    const ticks = niceTicks(ymax, 4, ymin);
+    const lo = ticks[0], hi = ticks[ticks.length - 1];
+    const Y = (v) => m.t + ph - ((v - lo) / (hi - lo)) * ph;
     const root = svg('svg', { width: W, height: H, class: 'viz', role: 'img', 'aria-label': spec.label || '' });
+    // background bands with a label at the right edge
+    for (const [b0, b1, cls, label] of spec.bands || []) {
+      const y0 = Y(Math.min(Math.max(b1, lo), hi)), y1 = Y(Math.min(Math.max(b0, lo), hi));
+      if (y1 - y0 < 1) continue;
+      svg('rect', { x: m.l, y: y0, width: pw, height: y1 - y0, class: 'band ' + cls }, root);
+      if (y1 - y0 >= 14) {
+        const t = svg('text', { x: W - m.r - 4, y: y0 + 12, 'text-anchor': 'end', class: 'tick band-label' }, root);
+        t.textContent = label;
+      }
+    }
     const grid = svg('g', { class: 'grid' }, root);
     for (const t of ticks) {
       svg('line', { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, grid);
@@ -122,13 +140,16 @@
       const tx = svg('text', { x, y: H - 6, 'text-anchor': 'middle', class: 'tick' }, root);
       tx.textContent = l;
     }
-    svg('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: 'axis' }, root);
+    svg('line', { x1: m.l, x2: W - m.r, y1: Y(Math.max(lo, 0)), y2: Y(Math.max(lo, 0)), class: 'axis' }, root);
     // reference series first (under the data lines)
     const order = [...spec.series].sort((a, b) => (b.cls === 'ref') - (a.cls === 'ref'));
     for (const s of order) {
       if (!s.pts.length) continue;
-      const d = s.pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
-      svg('path', { d, class: 'line ' + s.cls }, root);
+      const d = s.step
+        ? s.pts.map((p, i) => (i ? 'H' + X(p[0]).toFixed(1) + 'V' : 'M' + X(p[0]).toFixed(1) + ' ') + Y(p[1]).toFixed(1)).join('') + 'H' + X(spec.x.max).toFixed(1)
+        : s.pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
+      svg('path', { d, class: 'line ' + s.cls + (s.step ? ' step' : '') }, root);
+      if (spec.dots && s.cls !== 'ref') for (const p of s.pts) svg('circle', { cx: X(p[0]), cy: Y(p[1]), r: 4, class: 'dot ' + s.cls }, root);
       const last = s.pts[s.pts.length - 1];
       if (s.cls !== 'ref' && spec.endDots) svg('circle', { cx: X(last[0]), cy: Y(last[1]), r: 4, class: 'dot ' + s.cls }, root);
     }

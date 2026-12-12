@@ -173,7 +173,93 @@
       if (alt) el('path', { d: path(alt, true).d, class: 's-alt' }, svg);
       for (const c of on) if (c !== alt) el('path', { d: path(c, false).d, class: 's-line s-' + c.k }, svg);
       cursor = el('line', { class: 'cursor', y1: PT, y2: H - PB, visibility: 'hidden' }, svg);
+      selRect = el('rect', { class: 'sel', y: PT, height: H - PT - PB, visibility: 'hidden' }, svg);
       plot.replaceChildren(svg);
+      if (sel) drawSel();
+    }
+
+    // --- selection: drag across the chart (mouse), shows totals and can become a segment ---
+    const selBox = document.getElementById('selection');
+    let sel = null, selRect = null, selLine = null, dragFrom = null;
+    const idxAt = (clientX) => {
+      const r = plot.getBoundingClientRect();
+      const px = Math.min(Math.max(((clientX - r.left) / r.width) * W, PL), W - PR);
+      return nearest(px);
+    };
+    function drawSel() {
+      const [a, b] = sel;
+      selRect.setAttribute('x', X(xs[a]));
+      selRect.setAttribute('width', Math.max(1, X(xs[b]) - X(xs[a])));
+      selRect.setAttribute('visibility', 'visible');
+    }
+    function selStats(a, b) {
+      const parts = [];
+      let dist = 0;
+      if (s.dist && s.dist[b] != null && s.dist[a] != null) dist = s.dist[b] - s.dist[a];
+      const secs = s.time[b] - s.time[a];
+      if (dist > 0) parts.push((dist >= 1000 ? f1.format(dist / 1000) + ' km' : f0.format(dist) + ' m'));
+      parts.push(clock(secs));
+      if (dist > 0 && secs > 0) parts.push(isRun ? pace(dist / secs) : f1.format((dist / secs) * 3.6) + ' km/h');
+      if (s.alt) {
+        let up = 0;
+        for (let i = a + 1; i <= b; i++) if (s.alt[i] != null && s.alt[i - 1] != null && s.alt[i] > s.alt[i - 1]) up += s.alt[i] - s.alt[i - 1];
+        parts.push('↑ ' + f0.format(up) + ' m');
+      }
+      for (const [k, unit] of [['power', ' W'], ['hr', ' bpm']]) {
+        if (!s[k]) continue;
+        let sum = 0, w = 0;
+        for (let i = a + 1; i <= b; i++) {
+          const dt = s.time[i] - s.time[i - 1];
+          if (s[k][i] != null && dt > 0 && dt < 60) { sum += s[k][i] * dt; w += dt; }
+        }
+        if (w) parts.push('Ø ' + f0.format(sum / w) + unit);
+      }
+      return parts.join(' · ');
+    }
+    function setSel(a, b, done) {
+      sel = [a, b];
+      drawSel();
+      if (!done) return;
+      document.getElementById('sel-stats').textContent = selStats(a, b);
+      document.getElementById('sel-from').value = s.time[a];
+      document.getElementById('sel-to').value = s.time[b];
+      selBox.hidden = false;
+      document.getElementById('sel-hint').hidden = true;
+      if (map && s.lat) {
+        const pts = [];
+        for (let i = a; i <= b; i++) if (s.lat[i] != null) pts.push([s.lat[i], s.lon[i]]);
+        if (selLine) selLine.remove();
+        const c = getComputedStyle(document.documentElement).getPropertyValue('--s2').trim() || '#f47230';
+        selLine = L.polyline(pts, { color: c, weight: 6, opacity: 0.95 }).addTo(map);
+      }
+    }
+    function clearSel() {
+      sel = null;
+      if (selRect) selRect.setAttribute('visibility', 'hidden');
+      if (selBox) { selBox.hidden = true; document.getElementById('sel-hint').hidden = false; }
+      if (selLine) { selLine.remove(); selLine = null; }
+    }
+    if (selBox && s.lat && s.lat.some((v) => v != null)) {
+      document.getElementById('sel-hint').hidden = false;
+      document.getElementById('sel-clear').addEventListener('click', clearSel);
+      plot.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        dragFrom = idxAt(e.clientX);
+        e.preventDefault();
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (dragFrom == null) return;
+        const i = idxAt(e.clientX);
+        setSel(Math.min(dragFrom, i), Math.max(dragFrom, i), false);
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (dragFrom == null) return;
+        const i = idxAt(e.clientX);
+        const a = Math.min(dragFrom, i), b = Math.max(dragFrom, i);
+        dragFrom = null;
+        if (b - a < 3) { clearSel(); return; }
+        setSel(a, b, true);
+      });
     }
 
     function nearest(px) {

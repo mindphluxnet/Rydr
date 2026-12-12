@@ -102,6 +102,9 @@ func (in *Ingester) Import(ctx context.Context, data []byte, o Options) (Result,
 		return Result{}, err
 	}
 	sa.ID = id
+	if err := analysis.DetectFTPTest(ctx, in.Store, sa); err != nil {
+		log.Printf("activity %d: %v", id, err)
+	}
 	if err := analysis.Update(ctx, in.Store, sa); err != nil {
 		log.Printf("analysis of activity %d: %v", id, err) // the next start retries
 	}
@@ -184,6 +187,6 @@ func (in *Ingester) Reprocess(ctx context.Context, id int64) error {
 	if err := in.Store.ReplaceComputed(ctx, sa, a.Samples, a.Laps); err != nil {
 		return err
 	}
-	sa.Sport, sa.Trainer = old.Sport, old.Trainer
+	sa.Sport, sa.Trainer, sa.Name, sa.FTPTest, sa.RouteID = old.Sport, old.Trainer, old.Name, old.FTPTest, old.RouteID
 	return analysis.Update(ctx, in.Store, sa)
 }

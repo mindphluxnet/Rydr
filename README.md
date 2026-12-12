@@ -26,10 +26,13 @@ Early. Working today:
   new personal bests, time in power and heart rate zones (FTP and maximum heart rate are estimated unless you
   enter them), weekly/monthly/yearly volume, a year comparison with an optional yearly goal, streaks and an
   activity calendar
+- Training load, fitness, fatigue and form; FTP history from ramp or 20-minute tests and estimates
+- Routes you repeat are recognised by themselves; segments you mark on an activity's chart are found in all
+  activities; personal rankings only, no leaderboards; a heatmap of everything outdoors
 - A Strava-compatible API for apps (see below)
 - English and German, light and dark mode, usable on a phone
 
-Planned: fitness and form, FTP history, repeated routes and segments, a heatmap. See [PLAN.md](PLAN.md) (German).
+Planned: release polish. See [PLAN.md](PLAN.md) (German).
 
 ## Running with Docker and a Cloudflare Tunnel
 

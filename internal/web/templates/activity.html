@@ -31,6 +31,7 @@
   {{if has $a.NP}}<div><dt>{{t "Normalized power"}}</dt><dd>{{num $a.NP 0}} W</dd></div>{{end}}
   {{if has $a.AvgHR}}<div><dt>{{t "Avg heart rate"}}</dt><dd>{{num $a.AvgHR 0}} bpm</dd></div>{{end}}
   {{if has $a.AvgCadence}}<div><dt>{{t "Avg cadence"}}</dt><dd>{{num $a.AvgCadence 0}}</dd></div>{{end}}
+  {{if .HasLoad}}<div><dt>{{t "Training load"}}</dt><dd>{{num .Load.Value 0}} <small class="muted" title="{{loadSource .Load.Source}}">{{loadShort .Load.Source}}</small></dd></div>{{end}}
 </dl>
 <details class="more">
   <summary>{{t "More values"}}</summary>
@@ -64,7 +65,19 @@
 {{end}}
 
 {{if $a.HasMap}}<div id="map" class="map"></div>{{end}}
-<div id="chart" class="chart"><div class="toggles" id="toggles"></div><div id="plot"></div><div id="tip" class="tip" hidden></div></div>
+<div id="chart" class="chart"><div class="toggles" id="toggles"></div><div id="plot"></div><div id="tip" class="tip" hidden></div>
+{{if .CanMark}}
+<div class="selection" id="selection" hidden>
+  <p><strong>{{t "Selection"}}</strong> <span id="sel-stats"></span> <button type="button" class="link" id="sel-clear">{{t "Clear"}}</button></p>
+  <form method="post" action="/activities/{{$a.ID}}/segments" class="row" id="sel-form">
+    <input type="hidden" name="from" id="sel-from"><input type="hidden" name="to" id="sel-to">
+    <label>{{t "Segment name"}}<input name="name" maxlength="100" required></label>
+    <button class="primary">{{t "Save as segment"}}</button>
+  </form>
+</div>
+<p class="muted small chart-hint" id="sel-hint" hidden>{{t "Drag across the chart to select a stretch and save it as a segment."}}</p>
+{{end}}
+</div>
 
 {{if .Laps}}
 <section>
@@ -78,6 +91,23 @@
 </section>
 {{end}}
 
+{{if or .Route .Efforts}}
+<section class="card insight" id="segments">
+  {{with .Route}}
+  <h2>{{t "Route"}}</h2>
+  <p><a href="/routes/{{.ID}}">{{.Name}}</a> · {{tf "%d activities on this route" .Count}} · {{tf "place %d by moving time" $.Data.RouteRank}}{{if eq $.Data.RouteRank 1}} 🥇{{end}}</p>
+  {{end}}
+  {{if .Efforts}}
+  <h2>{{t "Segments"}}</h2>
+  <div class="scroll"><table class="records">
+    <thead><tr><th>{{t "Segment"}}</th><th>{{t "Time"}}</th><th>{{if isRun $a.Sport}}{{t "Pace"}}{{else}}{{t "Speed"}}{{end}}</th><th>{{t "Power"}}</th><th>{{t "Heart rate"}}</th><th>{{t "Place"}}</th></tr></thead>
+    <tbody>{{range .Efforts}}<tr><th scope="row"><a href="/segments/{{.SegmentID}}">{{.Name}}</a></th><td>{{.Time}}</td><td>{{.Speed}}</td><td>{{.Power}}</td><td>{{.HR}}</td>
+      <td>{{if le .Rank 3}}{{if eq .Rank 1}}🥇{{else if eq .Rank 2}}🥈{{else}}🥉{{end}} {{end}}{{.Rank}}/{{.Of}}</td></tr>{{end}}</tbody>
+  </table></div>
+  {{end}}
+</section>
+{{end}}
+
 {{if .CurveChart}}
 <section class="card insight">
   <h2>{{t "Power curve"}}</h2>
@@ -86,8 +116,8 @@
 {{end}}
 {{if or .PowerZones .HRZones}}
 <div class="insights">
-{{if .PowerZones}}{{template "zones" (zoneArgs (t "Power zones") .PowerZones (tf "FTP %s W" (num .Profile.FTP 0)) .Profile.FTPEstimated)}}{{end}}
-{{if .HRZones}}{{template "zones" (zoneArgs (t "Heart rate zones") .HRZones (tf "Max. heart rate %s bpm" (num .Profile.MaxHR 0)) .Profile.MaxHREstimated)}}{{end}}
+{{if .PowerZones}}{{template "zones" (zoneArgs (t "Power zones") .PowerZones (tf "FTP %s W" (num .FTP 0)) .FTPNote)}}{{end}}
+{{if .HRZones}}{{template "zones" (zoneArgs (t "Heart rate zones") .HRZones (tf "Max. heart rate %s bpm" (num .Profile.MaxHR 0)) (or (and .Profile.MaxHREstimated (t "estimated")) ""))}}{{end}}
 </div>
 {{end}}
 
@@ -101,6 +131,11 @@
       <label>{{t "Sport"}}<select name="sport">{{range sports}}<option value="{{.}}" {{if eq . $a.Sport}}selected{{end}}>{{sport .}}</option>{{end}}</select></label>
       <label class="check"><input type="checkbox" name="trainer" value="1" {{if $a.Trainer}}checked{{end}}> {{t "Indoor / trainer"}}</label>
     </div>
+    {{if has $a.AvgPower}}<label>{{t "FTP test"}}<select name="ftp_test">
+      <option value="0">{{t "No test"}}</option>
+      <option value="1" {{if eq $a.FTPTest 1}}selected{{end}}>{{t "Ramp test (FTP = 75 % of the best minute)"}}</option>
+      <option value="2" {{if eq $a.FTPTest 2}}selected{{end}}>{{t "20-minute test (FTP = 95 % of the best 20 minutes)"}}</option>
+    </select></label>{{end}}
     <div class="row">
       <button class="primary">{{t "Save"}}</button>
       <a href="/activities/{{$a.ID}}">{{t "Cancel"}}</a>

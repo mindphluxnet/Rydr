@@ -12,6 +12,31 @@
 <section class="card"><p class="muted">{{t "No activities of this kind yet."}}</p></section>
 {{else}}
 
+{{if .HasFitness}}
+<section class="card" id="fitness">
+  <div class="card-head">
+    <h2>{{t "Fitness and form"}}</h2>
+    <nav class="filters small" aria-label="{{t "Period"}}">{{range .FitnessRanges}}<a href="{{.URL}}" class="pill" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  <dl class="totals four">
+    <div><dt>{{t "Fitness"}}</dt><dd>{{num .Today.Fitness 0}}</dd></div>
+    <div><dt>{{t "Fatigue"}}</dt><dd>{{num .Today.Fatigue 0}}</dd></div>
+    <div><dt>{{t "Form"}}</dt><dd>{{printf "%+.0f" .Today.Form}}</dd></div>
+    <div><dt>{{t "State"}}</dt><dd>{{.FormState}}</dd></div>
+  </dl>
+  <p class="muted small">{{t "Fitness is your average training load of the last six weeks, fatigue that of the last week. Form is the difference: negative while you train hard, positive when you are rested. The load comes from power, without a power meter from heart rate, otherwise from the duration. All sports count."}}</p>
+  <div class="chart-box" data-chart="{{.FitnessChart}}"></div>
+  <div class="chart-box" data-chart="{{.FormChart}}"></div>
+  <details class="table-view">
+    <summary>{{t "Table"}}</summary>
+    <table class="records compact">
+      <thead><tr><th>{{t "Week until"}}</th><th>{{t "Load"}}</th><th>{{t "Fitness"}}</th><th>{{t "Fatigue"}}</th><th>{{t "Form"}}</th></tr></thead>
+      <tbody>{{range .FitnessRows}}<tr><th scope="row">{{.Week}}</th><td>{{.Load}}</td><td>{{.Fitness}}</td><td>{{.Fatigue}}</td><td>{{.Form}}</td></tr>{{end}}</tbody>
+    </table>
+  </details>
+</section>
+{{end}}
+
 {{if .CurveChart}}
 <section class="card" id="curve">
   <h2>{{t "Power curve"}}</h2>
@@ -28,6 +53,22 @@
       </tbody>
     </table>
     {{if not .HasWeight}}<p class="muted small">{{t "Enter your weight in the settings to see watts per kilogram."}}</p>{{end}}
+  </details>
+</section>
+{{end}}
+
+{{if .FTPChart}}
+<section class="card" id="ftp">
+  <h2>{{t "FTP history"}}{{if .FTPNow}} <span class="muted">· {{t "now"}} {{.FTPNow}}</span>{{end}}</h2>
+  <p class="muted small">{{t "From your FTP tests and the values you entered; in between estimated as 95 % of your best 20 minutes of the year before. Mark a ramp or 20-minute test when editing the activity."}}</p>
+  <div class="chart-box" data-chart="{{.FTPChart}}"></div>
+  <details class="table-view">
+    <summary>{{t "Changes"}}</summary>
+    <table class="records compact">
+      <thead><tr><th>{{t "From"}}</th><th>FTP</th><th>{{t "Source"}}</th></tr></thead>
+      <tbody>{{range .FTPRows}}<tr><th scope="row">{{.Date}}</th><td>{{.Value}}{{if .WKg}} <span class="sub muted small">{{.WKg}}</span>{{end}}</td>
+        <td>{{if .ActivityID}}<a href="/activities/{{.ActivityID}}">{{.Source}}</a>{{else}}{{.Source}}{{end}}</td></tr>{{end}}</tbody>
+    </table>
   </details>
 </section>
 {{end}}

@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -102,5 +103,48 @@ func TestProgressAndBests(t *testing.T) {
 		if u == "/" && !strings.Contains(body, "New bests") {
 			t.Error("dashboard lacks new bests")
 		}
+	}
+
+	// the six rides share one track: a route
+	_, body = get(t, c, ts.URL+"/routes")
+	m := regexp.MustCompile(`href="/routes/(\d+)"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("no route found")
+	}
+	if res, body := get(t, c, ts.URL+"/routes/"+m[1]); res.StatusCode != 200 || strings.Count(body, `<tr`) < 7 {
+		t.Fatalf("route page: %d", res.StatusCode)
+	}
+	// a segment from minute 2 to 7 of the last ride is passed by all six
+	res = post(t, c, ts, fmt.Sprintf("/activities/%d/segments", last), url.Values{"from": {"120"}, "to": {"420"}, "name": {"Der Anstieg"}}, ts.URL)
+	loc := res.Header.Get("Location")
+	if res.StatusCode != 303 || !strings.HasPrefix(loc, "/segments/") {
+		t.Fatalf("create segment: %d %s", res.StatusCode, loc)
+	}
+	if _, body := get(t, c, ts.URL+loc); strings.Count(body, "Der Anstieg") < 1 || strings.Count(body, `href="/activities/`) < 6 {
+		t.Fatal("segment page lacks the passes")
+	}
+	_, body = get(t, c, fmt.Sprintf("%s/activities/%d", ts.URL, last))
+	for _, want := range []string{"Der Anstieg", "/routes/" + m[1], "Training load"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("activity page lacks %q", want)
+		}
+	}
+	// a new ride on the same track joins route and segment
+	newID := upload("r6.tcx", powerRide(start.AddDate(0, 0, 41), 900, 300))
+	if _, body := get(t, c, fmt.Sprintf("%s/activities/%d", ts.URL, newID)); !strings.Contains(body, "Der Anstieg") || !strings.Contains(body, "/routes/"+m[1]) {
+		t.Error("new activity not matched to route and segment")
+	}
+	res, body = get(t, c, ts.URL+"/heatmap.json")
+	var heat struct{ Lines []string }
+	if res.StatusCode != 200 || json.Unmarshal([]byte(body), &heat) != nil || len(heat.Lines) != 7 {
+		t.Fatalf("heatmap: %d %d", res.StatusCode, len(heat.Lines))
+	}
+	for _, u := range []string{"/segments", "/heatmap", "/progress?f=all"} {
+		if res, _ := get(t, c, ts.URL+u); res.StatusCode != 200 {
+			t.Fatalf("%s: %d", u, res.StatusCode)
+		}
+	}
+	if _, body := get(t, c, ts.URL+"/progress"); !strings.Contains(body, "Fitness and form") || !strings.Contains(body, "FTP history") {
+		t.Error("progress lacks fitness or FTP history")
 	}
 }

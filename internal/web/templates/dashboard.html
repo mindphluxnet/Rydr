@@ -43,8 +43,18 @@
 <section>
   <h2>{{t "New bests"}} <span class="muted small">· {{t "last 30 days"}}</span></h2>
   <ul class="badges fresh">{{range .Fresh}}<li class="badge"><span class="medal" aria-hidden="true">🥇</span>
-    <span><strong>{{.What}}</strong> {{.Value}}<br><a class="small" href="/activities/{{.Activity.ID}}">{{.Activity.Name}}</a> <span class="muted small">· {{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}</span></span></li>{{end}}</ul>
+    <span><strong>{{.What}}</strong> {{.Value}}<br><a class="small" href="/activities/{{.Activity.ID}}">{{.Activity.Name}}</a> <span class="muted small">· {{if .Kind}}{{t "Fastest time"}}{{else if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}</span></span></li>{{end}}</ul>
   <p><a href="/progress">{{t "Progress"}} →</a></p>
+</section>
+{{end}}
+{{if .HasForm}}
+<section class="card form-card">
+  <div class="form-head">
+    <div><h2>{{t "Form"}}</h2><p class="big">{{printf "%+.0f" .Today.Form}} <span>{{.FormState}}</span></p></div>
+    <dl class="totals"><div><dt>{{t "Fitness"}}</dt><dd>{{num .Today.Fitness 0}}</dd></div><div><dt>{{t "Fatigue"}}</dt><dd>{{num .Today.Fatigue 0}}</dd></div></dl>
+  </div>
+  <div class="chart-box" data-chart="{{.FormChart}}"></div>
+  <p class="small"><a href="/progress#fitness">{{t "Fitness and form"}} →</a></p>
 </section>
 {{end}}
 <section>
@@ -55,3 +65,4 @@
 {{end}}
 {{end}}
 {{end}}
+{{define "scripts"}}<script src="{{static "charts.js"}}"></script>{{end}}
