@@ -165,7 +165,7 @@ Tokens; Import; Sprache; Passwort)
    - Fotos: EXIF (Drehung, Zeit, GPS), Verkleinern auf 1600 und 480 px ohne Metadaten, Ort ohne GPS über die
      Aufnahmezeit, Galerie, Vollbildansicht, Fotos auf der Karte, Bildunterschrift, Löschen
    - mit dem echten Export geprüft: 149 Aktivitäten, 46 Fotos, keine Fehler, 15 s
-3. **Apps:** Server ✅ (12.12.2026); Freewheel und Hausrunde umgesetzt, warten auf den Test auf den Geräten. OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
+3. **Apps:** ✅ (12.12.2026): Server, Freewheel und Hausrunde; Hausrunde auf dem Handy getestet, der erste Freewheel-Upload zu Rydr kommt mit der Saison im Frühjahr. OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
    die Parallelphase.
 4. **Auswertung I:** Zonen, Leistungskurve, Bestleistungen und Abzeichen, Übersicht, Umfang, Jahresvergleich,
    Streaks.
