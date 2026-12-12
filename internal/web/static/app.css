@@ -397,8 +397,8 @@ main > section.card { margin-top: 1rem; }
 @media (pointer: coarse) { .chart-hint { display: none; } }
 :root { --heat: #d6336c; }
 @media (prefers-color-scheme: dark) { :root { --heat: #ff6b9a; } }
-.tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--line); margin: 0 0 1rem; overflow-x: auto; }
-.tabs a { padding: .5rem .9rem; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-weight: 600; }
+.tabs { display: flex; gap: .2rem; box-shadow: inset 0 -1px var(--line); margin: 0 0 1rem; overflow-x: auto; overflow-y: hidden; }
+.tabs a { padding: .5rem .9rem; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 600; }
 .tabs a:hover { text-decoration: none; color: var(--text); }
 .tabs a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
 .map.heat { height: min(72vh, 720px); }
