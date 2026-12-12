@@ -134,6 +134,11 @@ mit einstellbarer Adresse, und der vorhandene Code bleibt fast unverändert:
 - **Freewheel:** neuer `RydrClient : UploadTarget` (die Schnittstelle gibt es schon), der Upload-Status ist schon
   je Ziel getrennt. Später ist Rydr auch eine `RouteSource`.
 - **Hausrunde:** Upload an mehrere Ziele, beim Import „Von Strava“ oder „Von Rydr“.
+- **Umsetzung (12.12.2026):** In beiden Apps ist der Strava-Client zu einem Client für „Dienste mit Strava-API“
+  geworden; Strava und Rydr sind zwei Instanzen mit eigener Adresse, eigenen Zugangsdaten und eigenem
+  Upload-Status je Fahrt. Strava behält die bisherigen Schlüssel, eine bestehende Verbindung bleibt.
+  Rücksprung `freewheel://localhost/rydr` bzw. `hausrunde://localhost/rydr`. Die Trainingsgrafik von Hausrunde
+  öffnet weiter nur Strava (Rydr hat noch keinen Foto-Upload über die API).
 - **Parallelphase:** Beide Apps laden zu Strava und zu Rydr hoch. Den Bestand bis dahin bringt der Strava-Export.
   Später schaltet man Strava in den Apps ab.
 - **Zusatzwerte:** Hausrunde kann eigene Felder mitschicken, etwa Strecke, Rampentest-Ergebnis und FTP. Rydr
@@ -160,7 +165,7 @@ Tokens; Import; Sprache; Passwort)
    - Fotos: EXIF (Drehung, Zeit, GPS), Verkleinern auf 1600 und 480 px ohne Metadaten, Ort ohne GPS über die
      Aufnahmezeit, Galerie, Vollbildansicht, Fotos auf der Karte, Bildunterschrift, Löschen
    - mit dem echten Export geprüft: 149 Aktivitäten, 46 Fotos, keine Fehler, 15 s
-3. **Apps:** ✅ Server (12.12.2026): OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
+3. **Apps:** Server ✅ (12.12.2026); Freewheel und Hausrunde umgesetzt, warten auf den Test auf den Geräten. OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
    die Parallelphase.
 4. **Auswertung I:** Zonen, Leistungskurve, Bestleistungen und Abzeichen, Übersicht, Umfang, Jahresvergleich,
    Streaks.
