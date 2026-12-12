@@ -109,6 +109,25 @@ var migrations = []string{
 		elapsed REAL, timer REAL, distance REAL,
 		PRIMARY KEY (activity_id, idx)
 	);`,
+	// 2: photos, the link to the Strava activity, and whether the user edited an activity.
+	`ALTER TABLE activities ADD COLUMN strava_id INTEGER;
+	ALTER TABLE activities ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+	CREATE UNIQUE INDEX activities_strava ON activities(strava_id) WHERE strava_id IS NOT NULL;
+	CREATE TABLE photos (
+		id INTEGER PRIMARY KEY,
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		hash TEXT NOT NULL,
+		file_path TEXT NOT NULL,
+		width INTEGER NOT NULL,
+		height INTEGER NOT NULL,
+		taken_at INTEGER,
+		lat REAL, lon REAL,
+		caption TEXT NOT NULL DEFAULT '',
+		position INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	);
+	CREATE UNIQUE INDEX photos_hash ON photos(activity_id, hash);
+	CREATE INDEX photos_activity ON photos(activity_id, position);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

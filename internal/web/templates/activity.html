@@ -13,9 +13,14 @@
   <div class="actions">
     <a class="button" href="/activities/{{$a.ID}}?edit#edit">{{t "Edit"}}</a>
     {{if $a.FilePath}}<a class="button" href="/activities/{{$a.ID}}/original">{{t "Original file"}}</a>{{end}}
+    <form id="photo-upload" class="inline" data-url="/activities/{{$a.ID}}/photos" data-l-busy="{{t "Uploading photo %d of %d…"}}" data-l-err="{{t "failed"}}">
+      <input type="file" id="photo-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <label for="photo-files" class="button">{{t "Add photos"}}</label>
+    </form>
   </div>
 </header>
 {{if $a.Description}}<p class="description">{{$a.Description}}</p>{{end}}
+<p id="photo-status" class="muted" hidden></p>
 
 <dl class="stats">
   {{if has $a.Distance}}<div><dt>{{t "Distance"}}</dt><dd>{{km $a.Distance}}</dd></div>{{end}}
@@ -40,6 +45,22 @@
     {{if has $a.AvgTemp}}<div><dt>{{t "Temperature"}}</dt><dd>{{num $a.AvgTemp 0}} °C</dd></div>{{end}}
   </dl>
 </details>
+
+{{if .Photos}}
+<div class="gallery" id="gallery">
+  {{range $i, $p := .Photos}}
+  <a href="/photos/{{$p.ID}}/1600" data-index="{{$i}}" data-caption="{{$p.Caption}}" {{if $p.HasPos}}data-lat="{{$p.Lat}}" data-lon="{{$p.Lon}}"{{end}}>
+    <img src="/photos/{{$p.ID}}/480" alt="{{$p.Caption}}" loading="lazy" width="{{thumbW $p}}" height="{{thumbH $p}}">
+  </a>
+  {{end}}
+</div>
+<dialog id="lightbox" class="lightbox">
+  <form method="dialog"><button class="close" aria-label="{{t "Close"}}">×</button></form>
+  <button class="prev" aria-label="{{t "Previous"}}">‹</button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="next" aria-label="{{t "Next"}}">›</button>
+</dialog>
+{{end}}
 
 {{if $a.HasMap}}<div id="map" class="map"></div>{{end}}
 <div id="chart" class="chart"><div class="toggles" id="toggles"></div><div id="plot"></div><div id="tip" class="tip" hidden></div></div>
@@ -71,6 +92,21 @@
       <a href="/activities/{{$a.ID}}">{{t "Cancel"}}</a>
     </div>
   </form>
+  {{if .Photos}}
+  <h3 id="photos">{{t "Photos"}}</h3>
+  <ul class="photo-edit">
+    {{range .Photos}}
+    <li>
+      <img src="/photos/{{.ID}}/480" alt="" loading="lazy">
+      <form method="post" action="/photos/{{.ID}}/caption" class="row">
+        <label>{{t "Caption"}}<input name="caption" value="{{.Caption}}" maxlength="500"></label>
+        <button>{{t "Save"}}</button>
+      </form>
+      <form method="post" action="/photos/{{.ID}}/delete"><button class="link danger-link">{{t "Delete photo"}}</button></form>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
   <details class="danger">
     <summary>{{t "Delete activity"}}</summary>
     <form method="post" action="/activities/{{$a.ID}}/delete">
@@ -84,4 +120,4 @@
 {{end}}
 {{end}}
 {{define "here"}}/activities/{{.Data.A.ID}}{{end}}
-{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "activity.js"}}"></script>{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "activity.js"}}"></script><script src="{{static "photos.js"}}"></script>{{end}}

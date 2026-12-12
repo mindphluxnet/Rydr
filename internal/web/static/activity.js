@@ -71,6 +71,16 @@
         dot(pts[pts.length - 1], '#dc2626');
         marker = L.circleMarker(pts[0], { radius: 7, color: '#fff', weight: 3, fillColor: accent, fillOpacity: 1 });
         mapEl.addEventListener('wheel', () => map.scrollWheelZoom.enable(), { once: true });
+        // Photos with a position: small thumbnails that open the lightbox.
+        document.querySelectorAll('#gallery a[data-lat]').forEach((a) => {
+          const img = document.createElement('img');
+          img.src = a.querySelector('img').src;
+          img.alt = '';
+          const icon = L.divIcon({ className: 'photo-pin', html: img, iconSize: [40, 40], iconAnchor: [20, 20] });
+          L.marker([+a.dataset.lat, +a.dataset.lon], { icon, keyboard: false })
+            .on('click', () => document.dispatchEvent(new CustomEvent('rydr:photo', { detail: +a.dataset.index })))
+            .addTo(map);
+        });
       }
     }
 

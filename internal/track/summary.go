@@ -205,7 +205,9 @@ func climb(s []Sample) (up, down float64) {
 		}
 		sm[i] = t / float64(b-a+1)
 	}
-	const hyst = 2.0
+	// Tuned against Strava on GPX and TCX recordings: 0.5 m after a ±5-sample
+	// moving average matches within a few percent (2 m lost 13 %).
+	const hyst = 0.5
 	ref := sm[0]
 	for _, v := range sm[1:] {
 		if d := v - ref; d >= hyst {

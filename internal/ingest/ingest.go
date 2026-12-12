@@ -34,6 +34,7 @@ type Options struct {
 	DataType    string // Strava data_type ("fit", "gpx.gz", …), format hint
 	Source      string // "upload", "strava", "api", …
 	ExternalID  string
+	StravaID    int64 // Strava activity id when importing a Strava export
 	Name        string
 	Description string
 	Sport       string
@@ -76,6 +77,7 @@ func (in *Ingester) Import(ctx context.Context, data []byte, o Options) (Result,
 		sa.Source = "upload"
 	}
 	sa.ExternalID = o.ExternalID
+	sa.StravaID = o.StravaID
 	sa.Description = o.Description
 	sa.Name = strings.TrimSpace(o.Name)
 	if sa.Name == "" {

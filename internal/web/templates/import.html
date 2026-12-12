@@ -1,0 +1,63 @@
+{{define "here"}}/import{{end}}
+{{define "content"}}
+{{with .Data}}
+<h1>{{t "Strava import"}}</h1>
+<p class="lead">{{t "Takes over all activities of a Strava account export: recordings, titles, descriptions and photos. Activities already in Rydr are recognised and linked, so the import can be repeated at any time."}}</p>
+
+<section class="card" id="job" data-running="{{.Job.Running}}"
+  data-l-done="{{t "Import finished."}}" data-l-running="{{t "Importing…"}}">
+  <h2>{{t "Progress"}}</h2>
+  {{if or .Job.Running .Job.Finished}}
+  <p><strong id="job-state">{{if .Job.Running}}{{t "Importing…"}}{{else}}{{t "Import finished."}}{{end}}</strong> <span class="muted" id="job-file">{{.JobFile}}</span></p>
+  <progress id="job-bar" max="{{.Job.Total}}" value="{{.Job.Done}}"></progress>
+  <p class="muted" id="job-current">{{.Job.Current}}</p>
+  <dl class="totals five">
+    <div><dt>{{t "New"}}</dt><dd id="job-added">{{.Job.Added}}</dd></div>
+    <div><dt>{{t "Linked"}}</dt><dd id="job-linked">{{.Job.Linked}}</dd></div>
+    <div><dt>{{t "Already there"}}</dt><dd id="job-skipped">{{.Job.Skipped}}</dd></div>
+    <div><dt>{{t "Photos"}}</dt><dd id="job-photos">{{.Job.Photos}}</dd></div>
+    <div><dt>{{t "Failed"}}</dt><dd id="job-failed">{{.Job.Failed}}</dd></div>
+  </dl>
+  <p class="muted" id="job-nophoto" {{if not .Job.NoPhoto}}hidden{{end}}>{{t "Photos listed by Strava but not contained in the export (e.g. Zwift screenshots):"}} <span>{{.Job.NoPhoto}}</span></p>
+  <p class="err" id="job-fatal" {{if not .Job.Fatal}}hidden{{end}}>{{.Job.Fatal}}</p>
+  <ul class="errors" id="job-errors">{{range .Job.Errors}}<li>{{.}}</li>{{end}}</ul>
+  {{else}}
+  <p class="muted">{{t "No import has run since the server started."}}</p>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>{{t "1. Upload the export"}}</h2>
+  <p class="muted">{{t "On strava.com: Settings → My Account → Download or delete your account → Request your archive. Strava sends a link to a ZIP file by e-mail."}}</p>
+  <form id="zip-upload" class="drop" data-chunk="{{.ChunkMax}}" data-l-busy="{{t "uploading…"}}" data-l-err="{{t "failed"}}" data-l-start="{{t "starting import…"}}">
+    <input type="file" id="zip" accept=".zip,application/zip">
+    <label for="zip">
+      <strong>{{t "Choose the ZIP file or drop it here"}}</strong>
+      <span class="muted">{{t "Large files are sent in parts; an interrupted upload continues where it stopped. The import starts by itself afterwards."}}</span>
+    </label>
+  </form>
+  <div id="zip-progress" hidden><progress id="zip-bar" max="1" value="0"></progress> <span id="zip-text" class="muted"></span></div>
+  <p class="muted small">{{t "Alternatively copy the file into the folder import/ of the data directory on the server."}}</p>
+</section>
+
+<section class="card">
+  <h2>{{t "2. Files in the import folder"}}</h2>
+  {{if .Files}}
+  <ul class="files">
+    {{range .Files}}
+    <li>
+      <span><strong>{{.Name}}</strong> <span class="muted">{{num (mb .Size) 1}} MB · {{shortDate .Modified}}</span></span>
+      <span class="row">
+        <form method="post" action="/import/start"><input type="hidden" name="name" value="{{.Name}}"><button class="primary" {{if $.Data.Job.Running}}disabled{{end}}>{{t "Import"}}</button></form>
+        <form method="post" action="/import/delete"><input type="hidden" name="name" value="{{.Name}}"><button>{{t "Delete"}}</button></form>
+      </span>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="muted">{{t "None yet."}}</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+{{define "scripts"}}<script src="{{static "import.js"}}"></script>{{end}}

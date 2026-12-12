@@ -12,6 +12,7 @@ import (
 
 	"rydr/internal/config"
 	"rydr/internal/ingest"
+	"rydr/internal/photos"
 	"rydr/internal/store"
 )
 
@@ -20,6 +21,9 @@ type Server struct {
 	cfg      *config.Config
 	store    *store.Store
 	ingest   *ingest.Ingester
+	photos   *photos.Service
+	job      *importJob
+	baseCtx  context.Context // cancelled on shutdown; background work uses it
 	tmpl     templates
 	version  string
 	throttle *throttle
@@ -33,7 +37,8 @@ func New(cfg *config.Config, st *store.Store, in *ingest.Ingester, version strin
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, store: st, ingest: in, tmpl: t, version: version, throttle: newThrottle(), mux: http.NewServeMux()}
+	s := &Server{cfg: cfg, store: st, ingest: in, photos: &photos.Service{Store: st}, job: &importJob{}, baseCtx: context.Background(),
+		tmpl: t, version: version, throttle: newThrottle(), mux: http.NewServeMux()}
 	s.routes()
 	return s, nil
 }
@@ -57,6 +62,16 @@ func (s *Server) routes() {
 	m.Handle("GET /activities/{id}/original", s.private(s.activityOriginal))
 	m.Handle("POST /activities/{id}", s.private(s.activityEdit))
 	m.Handle("POST /activities/{id}/delete", s.private(s.activityDelete))
+	m.Handle("GET /photos/{id}/{size}", s.private(s.photoFile))
+	m.Handle("POST /activities/{id}/photos", s.private(s.photoUpload))
+	m.Handle("POST /photos/{id}/delete", s.private(s.photoDelete))
+	m.Handle("POST /photos/{id}/caption", s.private(s.photoCaption))
+	m.Handle("GET /import", s.private(s.importPage))
+	m.Handle("GET /import/status.json", s.private(s.importStatus))
+	m.Handle("GET /import/chunk", s.private(s.importChunk))
+	m.Handle("POST /import/chunk", s.private(s.importChunk))
+	m.Handle("POST /import/start", s.private(s.importStart))
+	m.Handle("POST /import/delete", s.private(s.importDelete))
 	m.Handle("GET /upload", s.private(s.uploadPage))
 	m.Handle("POST /upload", s.private(s.uploadFile))
 	m.Handle("GET /settings", s.private(s.settingsPage))
@@ -76,6 +91,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Run serves until ctx is cancelled, then shuts down gracefully.
 func (s *Server) Run(ctx context.Context) error {
+	s.baseCtx = ctx
 	srv := &http.Server{
 		Addr:              s.cfg.Listen,
 		Handler:           s,

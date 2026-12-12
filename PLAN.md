@@ -148,7 +148,15 @@ Tokens; Import; Sprache; Passwort)
    FIT/GPX/TCX-Parser mit Tests, Upload im Browser und `rydr import`, Aktivitätsliste mit Suche, Aktivitätsseite mit
    Karte, Diagramm, Runden, Bearbeiten und Löschen, Übersicht mit Wochen-, Monats- und Jahressummen und Serie,
    Dockerfile und Compose mit cloudflared. Vorgezogen: Bearbeiten/Löschen, Wochen-Serie.
-2. **Bestand und Fotos:** Strava-Export-Import, Fotos hochladen (EXIF, Verkleinern, auf der Karte).
+2. ✅ **Bestand und Fotos** (12.12.2026):
+   - Strava-Export-Import im Browser (Upload in 32-MB-Stücken, fortsetzbar, Fortschritt) und mit `rydr import-strava`
+   - die CSV darf in jeder Sprache vorliegen: Spalten werden am Inhalt erkannt, die Sportart an der sprachneutralen
+     Spalte „Tag“
+   - schon vorhandene Fahrten werden verknüpft und bekommen Stravas Titel, außer du hast sie selbst bearbeitet
+   - mehrfach ausführbar
+   - Fotos: EXIF (Drehung, Zeit, GPS), Verkleinern auf 1600 und 480 px ohne Metadaten, Ort ohne GPS über die
+     Aufnahmezeit, Galerie, Vollbildansicht, Fotos auf der Karte, Bildunterschrift, Löschen
+   - mit dem echten Export geprüft: 149 Aktivitäten, 46 Fotos, keine Fehler, 15 s
 3. **Apps:** OAuth und `/api/v3`, `RydrClient` in Freewheel, Rydr als zweites Ziel in Hausrunde. Ab hier beginnt
    die Parallelphase.
 4. **Auswertung I:** Zonen, Leistungskurve, Bestleistungen und Abzeichen, Übersicht, Umfang, Jahresvergleich,
@@ -158,6 +166,15 @@ Tokens; Import; Sprache; Passwort)
    Lizenz.
 
 ## Offene Punkte
+
+- Strava liefert im Export nicht alle Fotos mit, die es in der CSV auflistet. Im echten Export fehlen 90,
+  vor allem Zwift-Screenshots. Strava entfernt außerdem die EXIF-Daten. Strava-Fotos haben deshalb keinen
+  Ort und erscheinen nur in der Galerie.
+- Die normalisierte Leistung (nach Coggan) liegt im Median 3,4 % über Stravas „gewichteter
+  Durchschnittsleistung“. Das ist eine andere Formel, kein Fehler. Andere Werte (Strecke, Zeiten, Puls,
+  Leistung, Trittfrequenz) stimmen im Median auf 0 %.
+- Höhenmeter aus GPX und TCX: Die Schwelle ist an Strava abgeglichen (Median −0,2 %). Bei FIT übernimmt Rydr
+  die Werte des Geräts.
 
 - Fehlermeldungen der Parser („track has no timestamps …“) sind noch englisch, auch in der deutschen Oberfläche.
 - Das Docker-Image ist noch nicht gebaut und getestet worden: Auf dem Mac gibt es kein Docker. Das statische

@@ -100,6 +100,9 @@ func DurationShort(lang string, sec float64) string {
 		return "–"
 	}
 	m := int(math.Round(sec / 60))
+	if m >= 100*60 {
+		return fmt.Sprintf("%d h", m/60)
+	}
 	if m >= 60 {
 		return fmt.Sprintf("%d h %d min", m/60, m%60)
 	}

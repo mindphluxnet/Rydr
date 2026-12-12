@@ -22,7 +22,7 @@ import (
 var assets embed.FS
 
 // pages are parsed together with layout.html, once per language.
-var pages = []string{"setup", "login", "dashboard", "activities", "activity", "upload", "settings", "error"}
+var pages = []string{"setup", "login", "dashboard", "activities", "activity", "upload", "import", "settings", "error"}
 
 type templates map[string]map[string]*template.Template // lang → page → template
 
@@ -126,6 +126,10 @@ func funcs(lang string) template.FuncMap {
 			return routeSVG(poly, w, h)
 		},
 		"add": func(a, b int) int { return a + b },
+		"mb": func(b int64) float64 { return float64(b) / (1 << 20) },
+		// thumbnail size, for layout before the image loads
+		"thumbW": func(p *store.Photo) int { w, _ := fit(p.Width, p.Height, 480); return w },
+		"thumbH": func(p *store.Photo) int { _, h := fit(p.Width, p.Height, 480); return h },
 		"lapSpeed": func(l store.Lap) float64 {
 			if l.Timer <= 0 || math.IsNaN(l.Dist) {
 				return math.NaN()
@@ -141,4 +145,17 @@ func funcs(lang string) template.FuncMap {
 		"lower":  strings.ToLower,
 		"static": func(p string) string { return "/static/" + path.Clean(p) + "?v=" + assetVersion },
 	}
+}
+
+func fit(w, h, max int) (int, int) {
+	if w <= 0 || h <= 0 {
+		return max, max
+	}
+	if w <= max && h <= max {
+		return w, h
+	}
+	if w >= h {
+		return max, h * max / w
+	}
+	return w * max / h, max
 }

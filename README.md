@@ -13,13 +13,18 @@ Early. Working today:
 
 - Account setup on first start, login (Argon2id, throttled after failed attempts)
 - Upload of FIT, GPX and TCX files (also gzip-compressed) in the browser or with `rydr import`
+- Strava account export import (activities, titles, descriptions, photos) in the browser – chunked and resumable,
+  so it works behind Cloudflare's 100 MB limit – or with `rydr import-strava`; the CSV may be in any language
+  and the import can be repeated
+- Photos: upload from the phone, EXIF orientation/time/position, scaled copies without metadata, gallery,
+  lightbox, photos on the map
 - Duplicate detection: the same file, or the same sport starting within a minute
 - Activity list with search and filter, and an overview with week, month and year totals and a weekly streak
 - Activity page with metrics, a map (Leaflet + OpenStreetMap), an elevation/heart rate/power/speed chart, laps,
   editing, deleting and downloading the original file
 - English and German, light and dark mode, usable on a phone
 
-Planned: Strava archive import, photos, a Strava-compatible upload API for apps,
+Planned: a Strava-compatible upload API for apps,
 power curve and personal bests, fitness and form, repeated routes and
 segments, a heatmap. See [PLAN.md](PLAN.md) (German).
 
@@ -60,6 +65,7 @@ All settings are environment variables:
 ```
 rydr serve              run the web server (default)
 rydr import FILE…       import activity files
+rydr import-strava ZIP  take over a Strava account export
 rydr reprocess          recompute all activities from their original files
 rydr passwd             set a new password (reads it from stdin)
 rydr backup FILE        write a consistent copy of the database to FILE

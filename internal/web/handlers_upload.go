@@ -30,11 +30,7 @@ type uploadResult struct {
 func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 	lang := i18n.FromRequest(r)
 	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
-	reply := func(status int, res uploadResult) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		json.NewEncoder(w).Encode(res)
-	}
+	reply := func(status int, res uploadResult) { replyJSON(w, status, res) }
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -70,4 +66,10 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusOK
 	}
 	reply(status, out)
+}
+
+func replyJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
 }

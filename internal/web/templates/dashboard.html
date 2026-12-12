@@ -18,7 +18,7 @@
     {{else}}
       <p class="muted">{{t "Start a new streak with an activity this week."}}</p>
     {{end}}
-    <p class="muted">{{if .Streak.Days}}{{tf "%d days in a row" .Streak.Days}}{{if not .Streak.DayDone}} · {{t "today still open"}}{{end}}{{end}}</p>
+    <p class="muted">{{if .Streak.Days}}{{if eq .Streak.Days 1}}{{t "1 day in a row"}}{{else}}{{tf "%d days in a row" .Streak.Days}}{{end}}{{if not .Streak.DayDone}} · {{t "today still open"}}{{end}}{{end}}</p>
   </section>
   <section class="card">
     <h2>{{t "This week"}}</h2>

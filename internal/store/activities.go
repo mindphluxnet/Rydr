@@ -29,6 +29,8 @@ type Activity struct {
 	FilePath                       string
 	FileFormat                     string
 	FileHash                       string
+	StravaID                       int64 // 0: not from Strava
+	Edited                         bool  // the user changed name, description or sport
 	CreatedAt, UpdatedAt           time.Time
 }
 
@@ -66,7 +68,7 @@ func null(f float64) any {
 const activityCols = `id, start_time, utc_offset, sport, trainer, name, description, source, COALESCE(external_id, ''), device,
 	distance, moving_time, elapsed_time, ascent, descent, avg_speed, max_speed, avg_hr, max_hr, avg_cadence,
 	avg_power, max_power, np, work_kj, calories, avg_temp, polyline, min_lat, min_lon, max_lat, max_lon,
-	file_path, file_format, file_hash, created_at, updated_at`
+	file_path, file_format, file_hash, COALESCE(strava_id, 0), edited, created_at, updated_at`
 
 type scanner interface{ Scan(...any) error }
 
@@ -79,7 +81,7 @@ func scanActivity(r scanner) (*Activity, error) {
 		nan{&s.Distance}, nan{&s.MovingTime}, nan{&s.ElapsedTime}, nan{&s.Ascent}, nan{&s.Descent}, nan{&s.AvgSpeed}, nan{&s.MaxSpeed},
 		nan{&s.AvgHR}, nan{&s.MaxHR}, nan{&s.AvgCadence}, nan{&s.AvgPower}, nan{&s.MaxPower}, nan{&s.NP}, nan{&s.WorkKJ},
 		nan{&s.Calories}, nan{&s.AvgTemp}, &a.Polyline, nan{&a.MinLat}, nan{&a.MinLon}, nan{&a.MaxLat}, nan{&a.MaxLon},
-		&a.FilePath, &a.FileFormat, &a.FileHash, &created, &updated)
+		&a.FilePath, &a.FileFormat, &a.FileHash, &a.StravaID, &a.Edited, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -107,13 +109,13 @@ func (s *Store) InsertActivity(ctx context.Context, a *Activity, samples []track
 	res, err := tx.ExecContext(ctx, `INSERT INTO activities (start_time, utc_offset, sport, trainer, name, description, source, external_id, device,
 		distance, moving_time, elapsed_time, ascent, descent, avg_speed, max_speed, avg_hr, max_hr, avg_cadence,
 		avg_power, max_power, np, work_kj, calories, avg_temp, polyline, min_lat, min_lon, max_lat, max_lon,
-		file_path, file_format, file_hash, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?)`,
+		file_path, file_format, file_hash, strava_id, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?)`,
 		a.Start.Unix(), a.UTCOffset, a.Sport, a.Trainer, a.Name, a.Description, a.Source, ext, a.Device,
 		null(m.Distance), null(m.MovingTime), null(m.ElapsedTime), null(m.Ascent), null(m.Descent), null(m.AvgSpeed), null(m.MaxSpeed),
 		null(m.AvgHR), null(m.MaxHR), null(m.AvgCadence), null(m.AvgPower), null(m.MaxPower), null(m.NP), null(m.WorkKJ),
 		null(m.Calories), null(m.AvgTemp), a.Polyline, null(a.MinLat), null(a.MinLon), null(a.MaxLat), null(a.MaxLon),
-		a.FilePath, a.FileFormat, a.FileHash, now, now)
+		a.FilePath, a.FileFormat, a.FileHash, stravaID(a.StravaID), now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -285,7 +287,7 @@ type ActivityEdit struct {
 
 // UpdateActivity changes the editable fields.
 func (s *Store) UpdateActivity(ctx context.Context, id int64, e ActivityEdit) error {
-	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET name=?, description=?, sport=?, trainer=?, updated_at=? WHERE id=?",
+	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET name=?, description=?, sport=?, trainer=?, edited=1, updated_at=? WHERE id=?",
 		e.Name, e.Description, e.Sport, e.Trainer, time.Now().Unix(), id)
 	if err != nil {
 		return err
@@ -364,4 +366,32 @@ func (s *Store) StartDays(ctx context.Context, from time.Time) ([]string, error)
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+func stravaID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
+// ActivityByStravaID finds the activity imported from (or linked to) a Strava activity.
+func (s *Store) ActivityByStravaID(ctx context.Context, stravaID int64) (*Activity, error) {
+	return scanActivity(s.DB.QueryRowContext(ctx, "SELECT "+activityCols+" FROM activities WHERE strava_id = ?", stravaID))
+}
+
+// LinkStrava connects an existing activity with its Strava counterpart. Unless
+// the user edited the activity, Strava's name, description and sport win.
+func (s *Store) LinkStrava(ctx context.Context, id, stravaID int64, e ActivityEdit) error {
+	a, err := s.Activity(ctx, id)
+	if err != nil {
+		return err
+	}
+	if a.Edited {
+		_, err = s.DB.ExecContext(ctx, "UPDATE activities SET strava_id=? WHERE id=?", stravaID, id)
+	} else {
+		_, err = s.DB.ExecContext(ctx, "UPDATE activities SET strava_id=?, name=?, description=?, sport=?, trainer=?, updated_at=? WHERE id=?",
+			stravaID, e.Name, e.Description, e.Sport, e.Trainer, time.Now().Unix(), id)
+	}
+	return err
 }

@@ -16,7 +16,9 @@ import (
 	"rydr/internal/auth"
 	"rydr/internal/config"
 	"rydr/internal/ingest"
+	"rydr/internal/photos"
 	"rydr/internal/store"
+	"rydr/internal/stravaimport"
 	"rydr/internal/web"
 )
 
@@ -28,6 +30,7 @@ const usage = `Usage: rydr [command]
 Commands:
   serve               run the web server (default)
   import FILE…        import activity files (FIT, GPX, TCX, also .gz)
+  import-strava ZIP   take over a Strava account export (can be repeated)
   reprocess           recompute all activities from their original files
   passwd              set a new password for the account (asks on stdin)
   backup FILE         write a consistent copy of the database to FILE
@@ -75,6 +78,11 @@ func main() {
 		}
 	case "import":
 		importFiles(ctx, in, st, args)
+	case "import-strava":
+		if len(args) != 1 {
+			log.Fatal("usage: rydr import-strava export.zip")
+		}
+		importStrava(ctx, in, st, args[0])
 	case "reprocess":
 		reprocess(ctx, in, st)
 	case "passwd":
@@ -163,4 +171,23 @@ func passwd(ctx context.Context, st *store.Store) {
 		log.Fatal(err)
 	}
 	fmt.Println("password changed; all sessions ended")
+}
+
+func importStrava(ctx context.Context, in *ingest.Ingester, st *store.Store, zipPath string) {
+	im := &stravaimport.Importer{Store: st, Ingest: in, Photos: &photos.Service{Store: st}, Lang: st.Setting(ctx, "lang", "en")}
+	last := -1
+	p, err := im.Run(ctx, zipPath, func(p stravaimport.Progress) {
+		if p.Total > 0 && p.Done*10/p.Total != last {
+			last = p.Done * 10 / p.Total
+			fmt.Printf("%d/%d\n", p.Done, p.Total)
+		}
+	})
+	for _, e := range p.Errors {
+		fmt.Println("error:", e)
+	}
+	fmt.Printf("%d new, %d linked to existing, %d imported before, %d failed, %d photos (%d listed but not in the export)\n",
+		p.Added, p.Linked, p.Skipped, p.Failed, p.Photos, p.NoPhoto)
+	if err != nil {
+		log.Fatal(err)
+	}
 }

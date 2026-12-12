@@ -16,6 +16,7 @@ import (
 
 	"rydr/internal/formats"
 	"rydr/internal/i18n"
+	"rydr/internal/photos"
 	"rydr/internal/stats"
 	"rydr/internal/store"
 )
@@ -118,6 +119,7 @@ func (s *Server) activityFromPath(w http.ResponseWriter, r *http.Request) (*stor
 type activityData struct {
 	A       *store.Activity
 	Laps    []store.Lap
+	Photos  []*store.Photo
 	Streams map[string]bool // which channels exist
 	Tiles   string
 	Attrib  string
@@ -134,7 +136,12 @@ func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
-	d := activityData{A: a, Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
+	ps, err := s.store.Photos(r.Context(), a.ID)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	d := activityData{A: a, Photos: ps, Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
 	if len(laps) > 1 {
 		d.Laps = laps
 	}
@@ -261,6 +268,11 @@ func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	photoFiles, err := s.store.PhotoFilesOf(r.Context(), a.ID)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if err := s.store.DeleteActivity(r.Context(), a.ID); err != nil {
 		s.fail(w, r, http.StatusInternalServerError, err.Error())
 		return
@@ -270,6 +282,7 @@ func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
 			log.Printf("delete activity %d: %v", a.ID, err)
 		}
 	}
+	photos.RemoveFiles(s.store, photoFiles)
 	log.Printf("activity %d deleted", a.ID)
 	http.Redirect(w, r, "/activities", http.StatusSeeOther)
 }
