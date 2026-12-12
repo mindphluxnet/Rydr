@@ -136,4 +136,38 @@ func TestBikes(t *testing.T) {
 	if bikeOf(old) != 0 {
 		t.Fatal("activity kept a deleted bike")
 	}
+
+	// the kind of bike sets the sport of rides outdoors
+	sportOf := func(id int64) string {
+		a, _ := st.Activity(ctx, id)
+		return a.Sport
+	}
+	post(t, c, ts, "/settings/bikes", url.Values{"name": {"MTB"}, "sport": {"MountainBikeRide"}, "default": {"1"}}, ts.URL)
+	mtb := st.DefaultBike(ctx)
+	ride := upload("trail.gpx", time.Date(2026, 8, 1, 7, 0, 0, 0, time.UTC))
+	if bikeOf(ride) != mtb || sportOf(ride) != "MountainBikeRide" {
+		t.Fatal("new ride not a mountain bike ride:", sportOf(ride))
+	}
+	post(t, c, ts, fmt.Sprint("/settings/bikes/", mtb), url.Values{"name": {"MTB"}, "sport": {"GravelRide"}}, ts.URL)
+	if sportOf(ride) != "GravelRide" {
+		t.Fatal("new kind not applied to the bike's rides")
+	}
+	edit = url.Values{"name": {"Runde"}, "sport": {"Ride"}, "bike": {fmt.Sprint(gravel)}}
+	post(t, c, ts, fmt.Sprint("/activities/", id), edit, ts.URL) // the run is a ride again, on the gravel bike without a kind
+	if sportOf(id) != "Ride" {
+		t.Fatal(sportOf(id))
+	}
+	edit["bike"] = []string{fmt.Sprint(mtb)}
+	if post(t, c, ts, fmt.Sprint("/activities/", id), edit, ts.URL); sportOf(id) != "GravelRide" {
+		t.Fatal("choosing the bike did not set the sport:", sportOf(id))
+	}
+	edit["bike"], edit["sport"] = []string{fmt.Sprint(gravel)}, []string{"EBikeRide"}
+	if post(t, c, ts, fmt.Sprint("/activities/", id), edit, ts.URL); sportOf(id) != "EBikeRide" {
+		t.Fatal("the sport chosen with the bike was overridden:", sportOf(id))
+	}
+	// on a trainer the kind of bike does not apply
+	edit["bike"], edit["sport"], edit["trainer"] = []string{fmt.Sprint(mtb)}, []string{"Ride"}, []string{"1"}
+	if post(t, c, ts, fmt.Sprint("/activities/", id), edit, ts.URL); sportOf(id) != "Ride" || bikeOf(id) != mtb {
+		t.Fatal("trainer ride classified by the bike:", sportOf(id))
+	}
 }

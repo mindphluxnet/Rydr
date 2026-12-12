@@ -72,7 +72,7 @@ func (im *Importer) loadBikes(ctx context.Context, files map[string]*zip.File) (
 	}
 	def := im.Store.DefaultBike(ctx)
 	for _, g := range readGear(files["bikes.csv"]) {
-		id, err := b.id(ctx, g.Name)
+		id, err := b.id(ctx, g.Name, kindOf(g.Defaults))
 		if err != nil {
 			return nil, err
 		}
@@ -88,13 +88,33 @@ func (im *Importer) loadBikes(ctx context.Context, files map[string]*zip.File) (
 	return b, nil
 }
 
-// id returns the bike of that name, creating it if needed.
-func (b *bikes) id(ctx context.Context, name string) (int64, error) {
+// kindOf derives the kind of a bike from the sports it is Strava's default
+// for, if they name exactly one kind.
+func kindOf(defaults []string) string {
+	kind := ""
+	for _, d := range defaults {
+		s := typeNames[d]
+		if rideDefaults[d] {
+			s = "Ride"
+		}
+		switch {
+		case s == "" || !store.ValidBikeSport(s):
+			continue
+		case kind != "" && kind != s:
+			return "" // several kinds
+		}
+		kind = s
+	}
+	return kind
+}
+
+// id returns the bike of that name, creating it with that kind if needed.
+func (b *bikes) id(ctx context.Context, name, kind string) (int64, error) {
 	key := strings.ToLower(name)
 	if id, ok := b.ids[key]; ok {
 		return id, nil
 	}
-	id, err := b.st.CreateBike(ctx, &store.Bike{Name: name})
+	id, err := b.st.CreateBike(ctx, &store.Bike{Name: name, Sport: kind})
 	if err != nil {
 		return 0, err
 	}
@@ -102,17 +122,18 @@ func (b *bikes) id(ctx context.Context, name string) (int64, error) {
 	return id, nil
 }
 
-// assign gives a ride the bike Strava names for it, unless it has one already.
+// assign gives a ride the bike Strava names for it, unless it has one already;
+// outdoors it becomes the bike's kind of ride.
 // It reports whether it did.
 func (b *bikes) assign(ctx context.Context, a *store.Activity, gear string) (bool, error) {
 	gear = strings.TrimSpace(gear)
 	if gear == "" || a.BikeID != 0 || track.Family(a.Sport) != "ride" || b.shoes[strings.ToLower(gear)] {
 		return false, nil
 	}
-	id, err := b.id(ctx, gear)
+	id, err := b.id(ctx, gear, "")
 	if err != nil {
 		return false, err
 	}
 	a.BikeID = id
-	return true, b.st.SetActivityBike(ctx, a.ID, id)
+	return true, b.st.SetActivityBike(ctx, a.ID, id, true)
 }

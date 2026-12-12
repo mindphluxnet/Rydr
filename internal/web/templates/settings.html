@@ -10,10 +10,10 @@
   {{if .BikeErr}}<p class="error" role="alert">{{t .BikeErr}}</p>{{end}}
   {{if .Bikes}}
   <ul class="files bikes">
-    {{range .Bikes}}
+    {{range $b := .Bikes}}
     <li{{if .Retired}} class="retired"{{end}}>
       <span>
-        <strong>{{.Name}}</strong>{{if .Default}} <span class="pill small-pill">{{t "Default"}}</span>{{end}}{{if .Retired}} <span class="muted">({{t "retired"}})</span>{{end}}<br>
+        <strong>{{.Name}}</strong>{{with .KindLabel}} <span class="muted">· {{t .}}</span>{{end}}{{if .Default}} <span class="pill small-pill">{{t "Default"}}</span>{{end}}{{if .Retired}} <span class="muted">({{t "retired"}})</span>{{end}}<br>
         <span class="bike-km">{{km .Distance}}</span>
         <span class="muted small">
           {{if gt .StartDistance 0.0}}· {{tf "%s of them before Rydr" (km .StartDistance)}}{{end}}
@@ -29,8 +29,13 @@
         <form method="post" action="/settings/bikes/{{.ID}}" class="stack">
           <div class="row2">
             <label>{{t "Name"}}<input name="name" value="{{.Name}}" maxlength="60" required></label>
+            <label>{{t "Kind"}}<select name="sport">
+              <option value="">{{t "Not set"}}</option>
+              {{range bikeKinds}}<option value="{{.Sport}}" {{if eq .Sport $b.Sport}}selected{{end}}>{{t .Label}}</option>{{end}}
+            </select></label>
             <label>{{t "Ridden before"}} <small class="muted">(km)</small><input name="start_km" inputmode="decimal" value="{{if gt .StartDistance 0.0}}{{kmInput .StartDistance}}{{end}}"></label>
           </div>
+          <p class="muted small">{{t "Rides outdoors on this bike become this kind of ride; trainer and virtual rides stay as they are."}}</p>
           <label class="check"><input type="checkbox" name="retired" value="1" {{if .Retired}}checked{{end}}> {{t "Retired (no longer offered)"}}</label>
           <button class="primary">{{t "Save"}}</button>
         </form>
@@ -50,6 +55,10 @@
     <form method="post" action="/settings/bikes" class="stack">
       <div class="row2">
         <label>{{t "Name"}}<input name="name" maxlength="60" placeholder="{{t "e.g. Road bike"}}" required></label>
+        <label>{{t "Kind"}}<select name="sport">
+              <option value="">{{t "Not set"}}</option>
+              {{range bikeKinds}}<option value="{{.Sport}}" >{{t .Label}}</option>{{end}}
+            </select></label>
         <label>{{t "Ridden before"}} <small class="muted">(km, {{t "optional"}})</small><input name="start_km" inputmode="decimal"></label>
       </div>
       <label class="check"><input type="checkbox" name="default" value="1" {{if not .Bikes}}checked{{end}}> {{t "Default bike for new rides"}}</label>

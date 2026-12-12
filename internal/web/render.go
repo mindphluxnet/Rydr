@@ -126,11 +126,12 @@ func funcs(lang string) template.FuncMap {
 		"shortDate": func(t time.Time) string {
 			return i18n.ShortDate(lang, t)
 		},
-		"clock":  func(t time.Time) string { return i18n.Clock(lang, t) },
-		"sport":  func(s string) string { return i18n.Sport(lang, s) },
-		"sports": func() []string { return i18n.Sports },
-		"has":    func(v float64) bool { return !math.IsNaN(v) && v != 0 },
-		"isRun":  func(sport string) bool { return track.Family(sport) == "run" || track.Family(sport) == "walk" },
+		"clock":     func(t time.Time) string { return i18n.Clock(lang, t) },
+		"sport":     func(s string) string { return i18n.Sport(lang, s) },
+		"sports":    func() []string { return i18n.Sports },
+		"bikeKinds": func() []store.BikeKind { return store.BikeKinds },
+		"has":       func(v float64) bool { return !math.IsNaN(v) && v != 0 },
+		"isRun":     func(sport string) bool { return track.Family(sport) == "run" || track.Family(sport) == "walk" },
 		"routeSVG": func(poly string, w, h int) template.HTML {
 			return routeSVG(poly, w, h)
 		},

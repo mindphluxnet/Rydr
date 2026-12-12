@@ -12,6 +12,7 @@ import (
 type Bike struct {
 	ID            int64
 	Name          string
+	Sport         string  // the sport its rides outdoors get, one of BikeKinds; "" for none
 	StartDistance float64 // metres ridden before Rydr knew the bike
 	Retired       bool
 	Default       bool
@@ -27,6 +28,45 @@ func (b *Bike) Distance() float64 { return b.StartDistance + b.Ridden }
 
 const defaultBikeKey = "default_bike"
 
+// BikeKind is a kind of bike and the sport its rides get.
+type BikeKind struct{ Sport, Label string }
+
+// BikeKinds are the kinds a bike can be.
+var BikeKinds = []BikeKind{
+	{"Ride", "Road bike / other"},
+	{"GravelRide", "Gravel bike"},
+	{"MountainBikeRide", "Mountain bike"},
+	{"EBikeRide", "E-bike"},
+	{"EMountainBikeRide", "E-mountain bike"},
+}
+
+// KindLabel names the kind of the bike ("" for none).
+func (b *Bike) KindLabel() string {
+	for _, k := range BikeKinds {
+		if k.Sport == b.Sport {
+			return k.Label
+		}
+	}
+	return ""
+}
+
+// ValidBikeSport reports whether s is the sport of a kind of bike or "".
+func ValidBikeSport(s string) bool {
+	if s == "" {
+		return true
+	}
+	for _, k := range BikeKinds {
+		if k.Sport == s {
+			return true
+		}
+	}
+	return false
+}
+
+// outdoorRide is the SQL condition for rides a bike's kind applies to: not on
+// a trainer, not virtual.
+const outdoorRide = "trainer = 0 AND sport NOT LIKE 'Virtual%' AND "
+
 func bikeID(id int64) any {
 	if id == 0 {
 		return nil
@@ -37,7 +77,7 @@ func bikeID(id int64) any {
 // Bikes returns all bikes with their totals: in use first, then by name.
 func (s *Store) Bikes(ctx context.Context) ([]*Bike, error) {
 	def := s.DefaultBike(ctx)
-	rows, err := s.DB.QueryContext(ctx, `SELECT b.id, b.name, b.start_distance, b.retired,
+	rows, err := s.DB.QueryContext(ctx, `SELECT b.id, b.name, b.sport, b.start_distance, b.retired,
 			COUNT(a.id), COALESCE(SUM(a.distance), 0), COALESCE(SUM(a.moving_time), 0), COALESCE(MAX(a.start_time), 0)
 		FROM bikes b LEFT JOIN activities a ON a.bike_id = b.id
 		GROUP BY b.id ORDER BY b.retired, b.name COLLATE NOCASE, b.id`)
@@ -49,7 +89,7 @@ func (s *Store) Bikes(ctx context.Context) ([]*Bike, error) {
 	for rows.Next() {
 		b := &Bike{}
 		var last int64
-		if err := rows.Scan(&b.ID, &b.Name, &b.StartDistance, &b.Retired, &b.Count, &b.Ridden, &b.MovingTime, &last); err != nil {
+		if err := rows.Scan(&b.ID, &b.Name, &b.Sport, &b.StartDistance, &b.Retired, &b.Count, &b.Ridden, &b.MovingTime, &last); err != nil {
 			return nil, err
 		}
 		if last != 0 {
@@ -64,8 +104,8 @@ func (s *Store) Bikes(ctx context.Context) ([]*Bike, error) {
 // Bike returns one bike, without totals.
 func (s *Store) Bike(ctx context.Context, id int64) (*Bike, error) {
 	b := &Bike{ID: id}
-	err := s.DB.QueryRowContext(ctx, "SELECT name, start_distance, retired FROM bikes WHERE id = ?", id).
-		Scan(&b.Name, &b.StartDistance, &b.Retired)
+	err := s.DB.QueryRowContext(ctx, "SELECT name, sport, start_distance, retired FROM bikes WHERE id = ?", id).
+		Scan(&b.Name, &b.Sport, &b.StartDistance, &b.Retired)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -78,8 +118,8 @@ func (s *Store) Bike(ctx context.Context, id int64) (*Bike, error) {
 
 // CreateBike adds a bike.
 func (s *Store) CreateBike(ctx context.Context, b *Bike) (int64, error) {
-	res, err := s.DB.ExecContext(ctx, "INSERT INTO bikes (name, start_distance, retired, created_at) VALUES (?, ?, ?, ?)",
-		b.Name, b.StartDistance, b.Retired, time.Now().Unix())
+	res, err := s.DB.ExecContext(ctx, "INSERT INTO bikes (name, sport, start_distance, retired, created_at) VALUES (?, ?, ?, ?, ?)",
+		b.Name, b.Sport, b.StartDistance, b.Retired, time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -87,16 +127,23 @@ func (s *Store) CreateBike(ctx context.Context, b *Bike) (int64, error) {
 	return b.ID, err
 }
 
-// UpdateBike changes name, earlier distance and whether the bike is retired.
-// A retired bike stops being the default.
+// UpdateBike changes name, kind, earlier distance and whether the bike is
+// retired. A new kind applies to all its rides outdoors. A retired bike stops
+// being the default.
 func (s *Store) UpdateBike(ctx context.Context, b *Bike) error {
-	res, err := s.DB.ExecContext(ctx, "UPDATE bikes SET name = ?, start_distance = ?, retired = ? WHERE id = ?",
-		b.Name, b.StartDistance, b.Retired, b.ID)
+	old, err := s.Bike(ctx, b.ID)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
+	if _, err := s.DB.ExecContext(ctx, "UPDATE bikes SET name = ?, sport = ?, start_distance = ?, retired = ? WHERE id = ?",
+		b.Name, b.Sport, b.StartDistance, b.Retired, b.ID); err != nil {
+		return err
+	}
+	if b.Sport != "" && b.Sport != old.Sport {
+		if _, err := s.DB.ExecContext(ctx, "UPDATE activities SET sport = ? WHERE bike_id = ? AND "+outdoorRide+familyCond("ride"),
+			b.Sport, b.ID); err != nil {
+			return err
+		}
 	}
 	if b.Retired && s.DefaultBike(ctx) == b.ID {
 		return s.SetDefaultBike(ctx, 0)
@@ -134,16 +181,25 @@ func (s *Store) SetDefaultBike(ctx context.Context, id int64) error {
 	return s.SetSetting(ctx, defaultBikeKey, v)
 }
 
-// SetActivityBike sets the bike of an activity (0: none).
-func (s *Store) SetActivityBike(ctx context.Context, activityID, bike int64) error {
-	_, err := s.DB.ExecContext(ctx, "UPDATE activities SET bike_id = ? WHERE id = ?", bikeID(bike), activityID)
+// bikeSport sets the sport of rides outdoors to the kind of bike ?1, if it has one.
+var bikeSport = `sport = CASE WHEN ` + outdoorRide + familyCond("ride") + ` AND (SELECT sport FROM bikes WHERE id = ?1) <> ''
+	THEN (SELECT sport FROM bikes WHERE id = ?1) ELSE sport END`
+
+// SetActivityBike sets the bike of an activity (0: none). With kind, a ride
+// outdoors also becomes the bike's kind of ride.
+func (s *Store) SetActivityBike(ctx context.Context, activityID, bike int64, kind bool) error {
+	q := "UPDATE activities SET bike_id = ?1 WHERE id = ?2"
+	if kind {
+		q = "UPDATE activities SET bike_id = ?1, " + bikeSport + " WHERE id = ?2"
+	}
+	_, err := s.DB.ExecContext(ctx, q, bikeID(bike), activityID)
 	return err
 }
 
 // AssignBikeToRides gives the bike to every ride that has none and returns how
-// many there were.
+// many there were. Rides outdoors become the bike's kind of ride.
 func (s *Store) AssignBikeToRides(ctx context.Context, bike int64) (int, error) {
-	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET bike_id = ? WHERE bike_id IS NULL AND "+familyCond("ride"), bike)
+	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET bike_id = ?1, "+bikeSport+" WHERE bike_id IS NULL AND "+familyCond("ride"), bike)
 	if err != nil {
 		return 0, err
 	}

@@ -264,6 +264,9 @@ var migrations = []string{
 	);
 	ALTER TABLE activities ADD COLUMN bike_id INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
 	CREATE INDEX activities_bike ON activities(bike_id);`,
+
+	// 9: the kind of bike, as the sport its rides outdoors get ('' for none).
+	`ALTER TABLE bikes ADD COLUMN sport TEXT NOT NULL DEFAULT '';`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

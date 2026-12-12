@@ -196,7 +196,7 @@ var sportNames = map[string][2]string{
 }
 
 // Sports lists the selectable sport types in display order.
-var Sports = []string{"Ride", "VirtualRide", "MountainBikeRide", "GravelRide", "EBikeRide", "Run", "TrailRun", "VirtualRun", "Walk", "Hike", "Swim", "Rowing", "NordicSki", "AlpineSki", "Elliptical", "Workout"}
+var Sports = []string{"Ride", "VirtualRide", "MountainBikeRide", "GravelRide", "EBikeRide", "EMountainBikeRide", "Run", "TrailRun", "VirtualRun", "Walk", "Hike", "Swim", "Rowing", "NordicSki", "AlpineSki", "Elliptical", "Workout"}
 
 // Has reports whether lang has an entry for s (English always has).
 func Has(lang, s string) bool {

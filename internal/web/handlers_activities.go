@@ -427,7 +427,8 @@ func (s *Server) activityEdit(w http.ResponseWriter, r *http.Request) {
 			bike = 0
 		}
 		if bike != a.BikeID {
-			if err := s.store.SetActivityBike(r.Context(), a.ID, bike); err != nil {
+			// the bike's kind sets the sport, unless the sport was changed here too
+			if err := s.store.SetActivityBike(r.Context(), a.ID, bike, e.Sport == a.Sport); err != nil {
 				s.fail(w, r, http.StatusInternalServerError, err.Error())
 				return
 			}

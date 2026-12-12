@@ -96,7 +96,7 @@ func TestImportGerman(t *testing.T) {
 		"activities/102.gpx":    gpx(start.Add(24 * time.Hour)),
 		"media/a.jpg":           photo(),
 		"media/b.jpg":           append(photo(), 0), // different bytes, second photo
-		"bikes.csv":             []byte("Fahrradname,Fahrradmarke,Fahrradmodell,Fahrrad-Standardsportarten\nAltes Rad,,,\"\"\nRad,Marke,Modell,Radfahren\n"),
+		"bikes.csv":             []byte("Fahrradname,Fahrradmarke,Fahrradmodell,Fahrrad-Standardsportarten\nAltes Rad,,,\"\"\nRad,Marke,Modell,Radfahren\nMTB,,,Mountainbike-Fahrt\n"),
 	}
 	zipPath := buildZip(t, deHeader, rows, files)
 
@@ -117,7 +117,8 @@ func TestImportGerman(t *testing.T) {
 		t.Errorf("101: %q %q %s %v", a.Name, a.Description, a.Sport, a.Trainer)
 	}
 	bikes, _ := st.Bikes(ctx)
-	if len(bikes) != 2 || bikes[1].Name != "Rad" || !bikes[1].Default || a.BikeID != bikes[1].ID {
+	if len(bikes) != 3 || bikes[2].Name != "Rad" || !bikes[2].Default || a.BikeID != bikes[2].ID || bikes[2].Sport != "Ride" ||
+		bikes[1].Name != "MTB" || bikes[1].Sport != "MountainBikeRide" || bikes[0].Sport != "" {
 		t.Errorf("bikes %+v, ride on %d", bikes, a.BikeID)
 	}
 	ps, _ := st.Photos(ctx, a.ID)
@@ -140,7 +141,7 @@ func TestImportGerman(t *testing.T) {
 	}
 
 	// Running it again changes nothing, and keeps a bike the user chose.
-	st.SetActivityBike(ctx, a.ID, bikes[0].ID)
+	st.SetActivityBike(ctx, a.ID, bikes[0].ID, false)
 	p, err = im.Run(ctx, zipPath, func(Progress) {})
 	if a, _ := st.Activity(ctx, a.ID); a.BikeID != bikes[0].ID {
 		t.Error("the user's bike was replaced")

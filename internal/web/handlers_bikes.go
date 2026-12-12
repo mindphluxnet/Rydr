@@ -19,6 +19,9 @@ func bikeForm(r *http.Request) (b store.Bike, msg string) {
 	if b.Name == "" || utf8.RuneCountInString(b.Name) > 60 {
 		return b, "Please give the bike a name (at most 60 characters)."
 	}
+	if b.Sport = r.FormValue("sport"); !store.ValidBikeSport(b.Sport) {
+		b.Sport = ""
+	}
 	if raw := strings.TrimSpace(r.FormValue("start_km")); raw != "" {
 		km, err := parseNum(raw)
 		if err != nil || math.IsNaN(km) || km < 0 || km > 1e6 {

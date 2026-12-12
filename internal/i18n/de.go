@@ -393,5 +393,13 @@ var de = map[string]string{
 	"e.g. Road bike":                              "z. B. Rennrad",
 	"last ridden":                                 "zuletzt gefahren",
 	"Rides given the bike they were ridden on at Strava:": "Radfahrten, die ihr Fahrrad von Strava bekommen haben:",
+	"Kind":              "Art",
+	"Not set":           "nicht festgelegt",
+	"Road bike / other": "Rennrad / sonstiges",
+	"Gravel bike":       "Gravelbike",
+	"Mountain bike":     "Mountainbike",
+	"E-bike":            "E-Bike",
+	"E-mountain bike":   "E-Mountainbike",
+	"Rides outdoors on this bike become this kind of ride; trainer and virtual rides stay as they are.": "Fahrten draußen mit diesem Rad werden als diese Art eingeordnet; Rollen- und virtuelle Fahrten bleiben, wie sie sind.",
 	"optional": "optional",
 }
