@@ -63,7 +63,9 @@
       if (pts.length > 1) {
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0f766e';
         map = L.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.25 });
-        L.tileLayer(D.tiles, { attribution: D.attrib, maxZoom: 18 }).addTo(map);
+        // OSM blocks browser tile requests without a Referer, but the page sends none
+        // (Referrer-Policy: same-origin). For tiles, send the origin only – never the path.
+        L.tileLayer(D.tiles, { attribution: D.attrib, maxZoom: 18, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(map);
         const line = L.polyline(pts, { color: accent, weight: 4, opacity: 0.9 }).addTo(map);
         map.fitBounds(line.getBounds(), { padding: [24, 24] });
         const dot = (p, c) => L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(map);
