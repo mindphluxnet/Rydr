@@ -1,0 +1,30 @@
+{{define "here"}}/activities{{end}}
+{{define "content"}}
+{{with .Data}}
+<div class="titlebar">
+  <h1>{{t "Activities"}} <small class="muted">{{.Total}}</small></h1>
+  <form method="get" action="/activities" class="filters">
+    <input type="search" name="q" value="{{.Query}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}">
+    <select name="sport" aria-label="{{t "Sport"}}">
+      <option value="">{{t "All sports"}}</option>
+      <option value="ride" {{if eq .Family "ride"}}selected{{end}}>{{t "Cycling"}}</option>
+      <option value="run" {{if eq .Family "run"}}selected{{end}}>{{t "Running"}}</option>
+      <option value="walk" {{if eq .Family "walk"}}selected{{end}}>{{t "Walking & hiking"}}</option>
+    </select>
+    <button>{{t "Filter"}}</button>
+  </form>
+</div>
+{{if .Activities}}
+<div class="list">{{range .Activities}}{{template "activityRow" .}}{{end}}</div>
+{{else}}
+<p class="muted">{{t "No activities found."}}</p>
+{{end}}
+{{if gt .Pages 1}}
+<nav class="pager">
+  {{if .PrevURL}}<a href="{{.PrevURL}}">← {{t "Newer"}}</a>{{else}}<span></span>{{end}}
+  <span class="muted">{{tf "Page %d of %d" .Page .Pages}}</span>
+  {{if .NextURL}}<a href="{{.NextURL}}">{{t "Older"}} →</a>{{else}}<span></span>{{end}}
+</nav>
+{{end}}
+{{end}}
+{{end}}

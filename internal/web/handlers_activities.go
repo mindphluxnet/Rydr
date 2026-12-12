@@ -1,0 +1,275 @@
+package web
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"rydr/internal/formats"
+	"rydr/internal/i18n"
+	"rydr/internal/stats"
+	"rydr/internal/store"
+)
+
+type dashData struct {
+	Week, LastWeek, Month, Year store.Totals
+	YearNum                     int
+	Streak                      stats.Streak
+	Recent                      []*store.Activity
+}
+
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	now := time.Now().In(s.cfg.Zone)
+	week := stats.WeekStart(now)
+	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, s.cfg.Zone)
+	year := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, s.cfg.Zone)
+	d := dashData{YearNum: now.Year()}
+	var err error
+	get := func(from, to time.Time) store.Totals {
+		var t store.Totals
+		if err == nil {
+			t, err = s.store.TotalsBetween(ctx, from, to)
+		}
+		return t
+	}
+	end := now.Add(24 * time.Hour)
+	d.Week, d.LastWeek = get(week, end), get(week.AddDate(0, 0, -7), week)
+	d.Month, d.Year = get(month, end), get(year, end)
+	if err == nil {
+		var days []string
+		days, err = s.store.StartDays(ctx, time.Time{})
+		d.Streak = stats.Streaks(days, now)
+	}
+	if err == nil {
+		d.Recent, _, err = s.store.Activities(ctx, store.Filter{Limit: 6})
+	}
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.render(w, r, http.StatusOK, "dashboard", page{Title: "Overview", Nav: "dashboard", Data: d})
+}
+
+type listData struct {
+	Activities []*store.Activity
+	Total      int
+	Page       int
+	Pages      int
+	Query      string
+	Family     string
+	PrevURL    string
+	NextURL    string
+}
+
+func (s *Server) activityList(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	const per = 30
+	pg, _ := strconv.Atoi(q.Get("page"))
+	pg = max(pg, 1)
+	f := store.Filter{Family: q.Get("sport"), Query: q.Get("q"), Offset: (pg - 1) * per, Limit: per}
+	list, total, err := s.store.Activities(r.Context(), f)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	d := listData{Activities: list, Total: total, Page: pg, Pages: max(1, (total+per-1)/per), Query: f.Query, Family: f.Family}
+	link := func(p int) string {
+		v := r.URL.Query()
+		v.Set("page", strconv.Itoa(p))
+		return "/activities?" + v.Encode()
+	}
+	if pg > 1 {
+		d.PrevURL = link(pg - 1)
+	}
+	if pg < d.Pages {
+		d.NextURL = link(pg + 1)
+	}
+	s.render(w, r, http.StatusOK, "activities", page{Title: "Activities", Nav: "activities", Data: d})
+}
+
+func (s *Server) activityFromPath(w http.ResponseWriter, r *http.Request) (*store.Activity, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.fail(w, r, http.StatusNotFound, "Activity not found.")
+		return nil, false
+	}
+	a, err := s.store.Activity(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		s.fail(w, r, http.StatusNotFound, "Activity not found.")
+		return nil, false
+	}
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return nil, false
+	}
+	return a, true
+}
+
+type activityData struct {
+	A       *store.Activity
+	Laps    []store.Lap
+	Streams map[string]bool // which channels exist
+	Tiles   string
+	Attrib  string
+	Edit    bool
+}
+
+func (s *Server) activityPage(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	laps, err := s.store.Laps(r.Context(), a.ID)
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	d := activityData{A: a, Tiles: s.cfg.TileURL, Attrib: s.cfg.TileAttribution, Edit: r.URL.Query().Has("edit")}
+	if len(laps) > 1 {
+		d.Laps = laps
+	}
+	s.render(w, r, http.StatusOK, "activity", page{Title: a.Name, Nav: "activities", Data: d})
+}
+
+// activityStreams sends the streams for map and chart, thinned to at most ~2500 points.
+func (s *Server) activityStreams(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	st, err := s.store.Streams(r.Context(), a.ID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	var b bytes.Buffer
+	b.WriteString("{")
+	if st != nil {
+		step := max(1, (st.N+2499)/2500)
+		idx := make([]int, 0, st.N/step+2)
+		for i := 0; i < st.N; i += step {
+			idx = append(idx, i)
+		}
+		if st.N > 0 && idx[len(idx)-1] != st.N-1 {
+			idx = append(idx, st.N-1)
+		}
+		first := true
+		for _, name := range []string{"time", "lat", "lon", "alt", "dist", "speed", "hr", "cad", "power", "temp"} {
+			vals, ok := st.Channels[name]
+			if !ok {
+				continue
+			}
+			dec := 1
+			switch name {
+			case "lat", "lon":
+				dec = 6
+			case "speed":
+				dec = 2
+			case "time", "hr", "cad", "power":
+				dec = 0
+			}
+			if !first {
+				b.WriteString(",")
+			}
+			first = false
+			fmt.Fprintf(&b, "%q:[", name)
+			for j, i := range idx {
+				if j > 0 {
+					b.WriteByte(',')
+				}
+				v := vals[i]
+				if math.IsNaN(v) || math.IsInf(v, 0) {
+					b.WriteString("null")
+				} else {
+					b.WriteString(strconv.FormatFloat(v, 'f', dec, 64))
+				}
+			}
+			b.WriteString("]")
+		}
+	}
+	b.WriteString("}")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Write(b.Bytes())
+}
+
+var unsafeChars = regexp.MustCompile(`[^\p{L}\p{N}._-]+`)
+
+func (s *Server) activityOriginal(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	if a.FilePath == "" {
+		s.fail(w, r, http.StatusNotFound, "This activity has no file.")
+		return
+	}
+	data, err := os.ReadFile(s.store.Path(a.FilePath))
+	if err == nil {
+		data, err = formats.Unpack(data)
+	}
+	if err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	name := a.Local().Format("2006-01-02") + "_" + strings.Trim(unsafeChars.ReplaceAllString(a.Name, "_"), "_") + "." + a.FileFormat
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	w.Write(data)
+}
+
+func (s *Server) activityEdit(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	e := store.ActivityEdit{
+		Name:        strings.TrimSpace(r.FormValue("name")),
+		Description: strings.TrimSpace(strings.ReplaceAll(r.FormValue("description"), "\r\n", "\n")),
+		Sport:       r.FormValue("sport"),
+		Trainer:     r.FormValue("trainer") != "",
+	}
+	if e.Name == "" {
+		e.Name = a.Name
+	}
+	if len(e.Name) > 200 || len(e.Description) > 20000 {
+		s.fail(w, r, http.StatusBadRequest, "Name or description too long.")
+		return
+	}
+	if !slices.Contains(i18n.Sports, e.Sport) {
+		e.Sport = a.Sport // unknown sport type
+	}
+	if err := s.store.UpdateActivity(r.Context(), a.ID, e); err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/activities/%d", a.ID), http.StatusSeeOther)
+}
+
+func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.activityFromPath(w, r)
+	if !ok {
+		return
+	}
+	if err := s.store.DeleteActivity(r.Context(), a.ID); err != nil {
+		s.fail(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if a.FilePath != "" {
+		if err := os.Remove(s.store.Path(a.FilePath)); err != nil {
+			log.Printf("delete activity %d: %v", a.ID, err)
+		}
+	}
+	log.Printf("activity %d deleted", a.ID)
+	http.Redirect(w, r, "/activities", http.StatusSeeOther)
+}

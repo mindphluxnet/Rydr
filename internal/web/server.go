@@ -1,0 +1,138 @@
+// Package web is Rydr's website: pages, uploads and later the app API.
+package web
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io/fs"
+	"log"
+	"net/http"
+	"time"
+
+	"rydr/internal/config"
+	"rydr/internal/ingest"
+	"rydr/internal/store"
+)
+
+// Server serves the website.
+type Server struct {
+	cfg      *config.Config
+	store    *store.Store
+	ingest   *ingest.Ingester
+	tmpl     templates
+	version  string
+	throttle *throttle
+	mux      *http.ServeMux
+}
+
+// New builds the server and its routes.
+func New(cfg *config.Config, st *store.Store, in *ingest.Ingester, version string) (*Server, error) {
+	assetVersion = hashAssets()
+	t, err := loadTemplates()
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{cfg: cfg, store: st, ingest: in, tmpl: t, version: version, throttle: newThrottle(), mux: http.NewServeMux()}
+	s.routes()
+	return s, nil
+}
+
+func (s *Server) routes() {
+	m := s.mux
+	m.Handle("GET /static/", cacheStatic(staticFS()))
+	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+
+	m.HandleFunc("GET /setup", s.setupPage)
+	m.HandleFunc("POST /setup", s.setupSubmit)
+	m.HandleFunc("GET /login", s.loginPage)
+	m.HandleFunc("POST /login", s.loginSubmit)
+	m.HandleFunc("POST /logout", s.logout)
+	m.HandleFunc("POST /lang", s.setLang)
+
+	m.Handle("GET /{$}", s.private(s.dashboard))
+	m.Handle("GET /activities", s.private(s.activityList))
+	m.Handle("GET /activities/{id}", s.private(s.activityPage))
+	m.Handle("GET /activities/{id}/streams.json", s.private(s.activityStreams))
+	m.Handle("GET /activities/{id}/original", s.private(s.activityOriginal))
+	m.Handle("POST /activities/{id}", s.private(s.activityEdit))
+	m.Handle("POST /activities/{id}/delete", s.private(s.activityDelete))
+	m.Handle("GET /upload", s.private(s.uploadPage))
+	m.Handle("POST /upload", s.private(s.uploadFile))
+	m.Handle("GET /settings", s.private(s.settingsPage))
+	m.Handle("POST /settings/password", s.private(s.changePassword))
+}
+
+// ServeHTTP applies the middleware common to all requests.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	securityHeaders(w, s.cfg)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	r = s.withUser(r)
+	s.mux.ServeHTTP(w, r)
+}
+
+// Run serves until ctx is cancelled, then shuts down gracefully.
+func (s *Server) Run(ctx context.Context) error {
+	srv := &http.Server{
+		Addr:              s.cfg.Listen,
+		Handler:           s,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(sctx)
+	}()
+	go s.housekeeping(ctx)
+	log.Printf("rydr listening on %s", s.cfg.Listen)
+	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+		return err
+	}
+	return nil
+}
+
+func (s *Server) housekeeping(ctx context.Context) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		s.store.PruneSessions(ctx)
+		s.throttle.prune()
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// assetVersion changes whenever a static file changes; it busts browser caches.
+var assetVersion string
+
+func hashAssets() string {
+	h := sha256.New()
+	fs.WalkDir(assets, "static", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := assets.ReadFile(p)
+			h.Write([]byte(p))
+			h.Write(b)
+		}
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))[:10]
+}
+
+func cacheStatic(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("v") == assetVersion {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		h.ServeHTTP(w, r)
+	})
+}

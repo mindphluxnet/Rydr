@@ -1,0 +1,17 @@
+{{define "here"}}/upload{{end}}
+{{define "content"}}
+<h1>{{t "Upload"}}</h1>
+<section class="card">
+  <form id="upload" class="drop" method="post" action="/upload" enctype="multipart/form-data"
+        data-l-wait="{{t "waiting"}}" data-l-busy="{{t "uploading…"}}" data-l-new="{{t "imported"}}"
+        data-l-dup="{{t "already there"}}" data-l-err="{{t "failed"}}">
+    <input type="file" id="files" name="file" multiple accept=".fit,.gpx,.tcx,.gz">
+    <label for="files">
+      <strong>{{t "Choose files or drop them here"}}</strong>
+      <span class="muted">{{t "FIT, GPX or TCX, also gzip-compressed. Several at once are fine; duplicates are recognised."}}</span>
+    </label>
+  </form>
+  <ul id="results" class="results"></ul>
+</section>
+{{end}}
+{{define "scripts"}}<script src="{{static "upload.js"}}"></script>{{end}}

@@ -1,0 +1,26 @@
+{{define "logo"}}<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="8" cy="22" r="6"/><circle cx="24" cy="22" r="6"/><path d="M8 22 13 11h9l2 11M13 11l5 11h-10M18 7h4"/></svg>{{end}}
+
+{{define "activityRow"}}
+<a class="act" href="/activities/{{.ID}}">
+  <div class="thumb">{{if .HasMap}}{{routeSVG .Polyline 96 64}}{{else}}<span class="indoor">{{if .Trainer}}{{t "Indoor"}}{{else}}–{{end}}</span>{{end}}</div>
+  <div class="what">
+    <strong>{{.Name}}</strong>
+    <span class="muted">{{shortDate .Local}} · {{clock .Local}} · {{sport .Sport}}</span>
+  </div>
+  <dl class="nums">
+    {{if has .Distance}}<div><dt>{{t "Distance"}}</dt><dd>{{km .Distance}}</dd></div>{{end}}
+    <div><dt>{{t "Time"}}</dt><dd>{{dur .MovingTime}}</dd></div>
+    {{if has .Ascent}}<div><dt>{{t "Elevation"}}</dt><dd>{{meters .Ascent}}</dd></div>{{end}}
+    {{if has .AvgPower}}<div><dt>{{t "Power"}}</dt><dd>{{num .AvgPower 0}} W</dd></div>{{else if has .AvgHR}}<div><dt>{{t "Heart rate"}}</dt><dd>{{num .AvgHR 0}}</dd></div>{{end}}
+  </dl>
+</a>
+{{end}}
+
+{{define "totals"}}
+<dl class="totals">
+  <div><dt>{{t "Distance"}}</dt><dd>{{km .Distance}}</dd></div>
+  <div><dt>{{t "Time"}}</dt><dd>{{durShort .MovingTime}}</dd></div>
+  <div><dt>{{t "Elevation"}}</dt><dd>{{meters .Ascent}}</dd></div>
+  <div><dt>{{t "Activities"}}</dt><dd>{{.Count}}</dd></div>
+</dl>
+{{end}}

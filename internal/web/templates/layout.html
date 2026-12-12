@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{t .Title}} · {{end}}Rydr</title>
+<link rel="icon" href="{{static "icon.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{static "app.css"}}">
+{{block "head" .}}{{end}}
+</head>
+<body>
+{{if .User}}
+<header class="top">
+  <a class="brand" href="/">{{template "logo"}}<span>Rydr</span></a>
+  <nav>
+    <a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{t "Overview"}}</a>
+    <a href="/activities" {{if eq .Nav "activities"}}aria-current="page"{{end}}>{{t "Activities"}}</a>
+    <a href="/upload" {{if eq .Nav "upload"}}aria-current="page"{{end}}>{{t "Upload"}}</a>
+    <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{t "Settings"}}</a>
+  </nav>
+  <form method="post" action="/logout" class="logout"><button class="link">{{t "Log out"}}</button></form>
+</header>
+{{end}}
+<main{{block "mainclass" .}}{{end}}>
+{{if .Flash}}<p class="flash" role="status">{{t .Flash}}</p>{{end}}
+{{template "content" .}}
+</main>
+<footer class="foot">
+  <form method="post" action="/lang" class="lang">
+    <input type="hidden" name="next" value="{{block "here" .}}/{{end}}">
+    {{if eq .Lang "de"}}<button class="link" name="lang" value="en">English</button>{{else}}<button class="link" name="lang" value="de">Deutsch</button>{{end}}
+  </form>
+  <span>Rydr {{.Version}}</span>
+</footer>
+{{block "scripts" .}}{{end}}
+</body>
+</html>

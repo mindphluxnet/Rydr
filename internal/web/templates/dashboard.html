@@ -1,0 +1,44 @@
+{{define "content"}}
+{{with .Data}}
+{{if not .Recent}}
+<section class="card empty">
+  <h1>{{t "Welcome to Rydr"}}</h1>
+  <p>{{t "No activities yet. Upload FIT, GPX or TCX files, or import your Strava archive later."}}</p>
+  <p><a class="button primary" href="/upload">{{t "Upload activities"}}</a></p>
+</section>
+{{else}}
+<div class="grid">
+  <section class="card streak">
+    <h2>{{t "Streak"}}</h2>
+    <p class="big">{{.Streak.Weeks}} <span>{{if eq .Streak.Weeks 1}}{{t "week in a row"}}{{else}}{{t "weeks in a row"}}{{end}}</span></p>
+    {{if .Streak.WeekDone}}
+      <p class="ok">{{t "This week is done."}}</p>
+    {{else if .Streak.Weeks}}
+      <p class="due">{{t "One activity this week keeps the streak going."}}</p>
+    {{else}}
+      <p class="muted">{{t "Start a new streak with an activity this week."}}</p>
+    {{end}}
+    <p class="muted">{{if .Streak.Days}}{{tf "%d days in a row" .Streak.Days}}{{if not .Streak.DayDone}} · {{t "today still open"}}{{end}}{{end}}</p>
+  </section>
+  <section class="card">
+    <h2>{{t "This week"}}</h2>
+    {{template "totals" .Week}}
+    <p class="muted compare">{{t "Last week"}}: {{km .LastWeek.Distance}} · {{durShort .LastWeek.MovingTime}} · {{.LastWeek.Count}} {{t "activities"}}</p>
+  </section>
+  <section class="card">
+    <h2>{{t "This month"}}</h2>
+    {{template "totals" .Month}}
+  </section>
+  <section class="card">
+    <h2>{{.YearNum}}</h2>
+    {{template "totals" .Year}}
+  </section>
+</div>
+<section>
+  <h2>{{t "Recent activities"}}</h2>
+  <div class="list">{{range .Recent}}{{template "activityRow" .}}{{end}}</div>
+  <p><a href="/activities">{{t "All activities"}} →</a></p>
+</section>
+{{end}}
+{{end}}
+{{end}}

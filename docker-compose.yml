@@ -1,0 +1,32 @@
+# Rydr with a Cloudflare Tunnel: no open port on the router.
+# 1. cp .env.example .env and fill it in
+# 2. mkdir -p data
+# 3. docker compose up -d --build
+services:
+  rydr:
+    build: .
+    image: rydr:latest
+    container_name: rydr
+    restart: unless-stopped
+    # Run as the owner of ./data on the host (see `id -u` / `id -g`).
+    user: "${RYDR_UID:-1000}:${RYDR_GID:-1000}"
+    environment:
+      RYDR_BASE_URL: ${RYDR_BASE_URL}
+      RYDR_TIMEZONE: ${RYDR_TIMEZONE:-UTC}
+      # Cloudflare passes the real client address in this header (used to slow down password guessing).
+      RYDR_CLIENT_IP_HEADER: CF-Connecting-IP
+    volumes:
+      - ./data:/data
+    # Uncomment for direct access in the home network (http://<server-ip>:8080).
+    # ports:
+    #   - "8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: rydr-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - rydr

@@ -1,0 +1,12 @@
+{{define "mainclass"}} class="center"{{end}}
+{{define "content"}}
+<section class="card narrow">
+  <h1 class="hello">{{template "logo"}} Rydr</h1>
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="next" value="{{.Data.Next}}">
+    <label>{{t "User name"}}<input name="username" value="{{.Data.Username}}" autocomplete="username" required autofocus></label>
+    <label>{{t "Password"}}<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="primary">{{t "Log in"}}</button>
+  </form>
+</section>
+{{end}}

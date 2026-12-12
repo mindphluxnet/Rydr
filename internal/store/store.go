@@ -1,0 +1,158 @@
+// Package store keeps Rydr's data: an SQLite database plus original files and
+// photos in the data directory.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+// Store is the data directory with its database.
+type Store struct {
+	DB  *sql.DB
+	Dir string
+}
+
+// ErrNotFound is returned when a row does not exist.
+var ErrNotFound = errors.New("not found")
+
+// Open opens (and creates or migrates) the database in dir.
+func Open(dir string) (*Store, error) {
+	for _, sub := range []string{"", "originals", "photos", "import"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o750); err != nil {
+			return nil, err
+		}
+	}
+	dsn := "file:" + filepath.Join(dir, "rydr.db") +
+		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{DB: db, Dir: dir}
+	if err := s.migrate(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	return s, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.DB.Close() }
+
+// Path returns an absolute path for a path relative to the data directory.
+func (s *Store) Path(rel string) string { return filepath.Join(s.Dir, filepath.FromSlash(rel)) }
+
+// migrations are applied in order; PRAGMA user_version counts how many ran.
+// Never edit a released migration, append a new one.
+var migrations = []string{
+	`CREATE TABLE users (
+		id INTEGER PRIMARY KEY,
+		username TEXT NOT NULL UNIQUE,
+		password_hash TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE sessions (
+		token_hash BLOB PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		created_at INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL,
+		user_agent TEXT NOT NULL DEFAULT ''
+	);
+	CREATE TABLE settings (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	);
+	CREATE TABLE activities (
+		id INTEGER PRIMARY KEY,
+		start_time INTEGER NOT NULL,
+		utc_offset INTEGER NOT NULL DEFAULT 0,
+		sport TEXT NOT NULL,
+		trainer INTEGER NOT NULL DEFAULT 0,
+		name TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		source TEXT NOT NULL,
+		external_id TEXT,
+		device TEXT NOT NULL DEFAULT '',
+		distance REAL, moving_time REAL, elapsed_time REAL,
+		ascent REAL, descent REAL,
+		avg_speed REAL, max_speed REAL,
+		avg_hr REAL, max_hr REAL,
+		avg_cadence REAL,
+		avg_power REAL, max_power REAL, np REAL, work_kj REAL,
+		calories REAL, avg_temp REAL,
+		polyline TEXT NOT NULL DEFAULT '',
+		min_lat REAL, min_lon REAL, max_lat REAL, max_lon REAL,
+		file_path TEXT NOT NULL DEFAULT '',
+		file_format TEXT NOT NULL DEFAULT '',
+		file_hash TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE INDEX activities_start ON activities(start_time);
+	CREATE INDEX activities_hash ON activities(file_hash);
+	CREATE INDEX activities_external ON activities(source, external_id);
+	CREATE TABLE streams (
+		activity_id INTEGER PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
+		data BLOB NOT NULL
+	);
+	CREATE TABLE laps (
+		activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+		idx INTEGER NOT NULL,
+		start_offset REAL NOT NULL,
+		elapsed REAL, timer REAL, distance REAL,
+		PRIMARY KEY (activity_id, idx)
+	);`,
+}
+
+func (s *Store) migrate(ctx context.Context) error {
+	var v int
+	if err := s.DB.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
+		return err
+	}
+	for i := v; i < len(migrations); i++ {
+		tx, err := s.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Setting returns a stored setting or def.
+func (s *Store) Setting(ctx context.Context, key, def string) string {
+	var v string
+	if err := s.DB.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&v); err != nil {
+		return def
+	}
+	return v
+}
+
+// SetSetting stores a setting.
+func (s *Store) SetSetting(ctx context.Context, key, value string) error {
+	_, err := s.DB.ExecContext(ctx, "INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value)
+	return err
+}
+
+// Backup writes a consistent copy of the database to path.
+func (s *Store) Backup(ctx context.Context, path string) error {
+	_, err := s.DB.ExecContext(ctx, "VACUUM INTO ?", path)
+	return err
+}

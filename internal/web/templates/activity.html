@@ -1,0 +1,87 @@
+{{define "head"}}<link rel="stylesheet" href="{{static "vendor/leaflet/leaflet.css"}}">{{end}}
+{{define "content"}}
+{{with .Data}}{{$a := .A}}
+<article id="activity" data-id="{{$a.ID}}" data-tiles="{{.Tiles}}" data-attrib="{{.Attrib}}" data-run="{{isRun $a.Sport}}"
+  data-l-alt="{{t "Elevation"}}" data-l-speed="{{if isRun $a.Sport}}{{t "Pace"}}{{else}}{{t "Speed"}}{{end}}" data-l-hr="{{t "Heart rate"}}"
+  data-l-cad="{{t "Cadence"}}" data-l-power="{{t "Power"}}" data-l-temp="{{t "Temperature"}}" data-l-dist="{{t "Distance"}}" data-l-time="{{t "Time"}}"
+  data-lang="{{$.Lang}}">
+<header class="act-head">
+  <div>
+    <h1>{{$a.Name}}</h1>
+    <p class="muted">{{date $a.Local}} · {{clock $a.Local}} · {{sport $a.Sport}}{{if $a.Trainer}} · {{t "Indoor"}}{{end}}{{if $a.Device}} · {{$a.Device}}{{end}}</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/activities/{{$a.ID}}?edit#edit">{{t "Edit"}}</a>
+    {{if $a.FilePath}}<a class="button" href="/activities/{{$a.ID}}/original">{{t "Original file"}}</a>{{end}}
+  </div>
+</header>
+{{if $a.Description}}<p class="description">{{$a.Description}}</p>{{end}}
+
+<dl class="stats">
+  {{if has $a.Distance}}<div><dt>{{t "Distance"}}</dt><dd>{{km $a.Distance}}</dd></div>{{end}}
+  <div><dt>{{t "Moving time"}}</dt><dd>{{dur $a.MovingTime}}</dd></div>
+  {{if has $a.Ascent}}<div><dt>{{t "Elevation gain"}}</dt><dd>{{meters $a.Ascent}}</dd></div>{{end}}
+  {{if has $a.AvgSpeed}}<div><dt>{{if isRun $a.Sport}}{{t "Avg pace"}}{{else}}{{t "Avg speed"}}{{end}}</dt><dd>{{if isRun $a.Sport}}{{pace $a.AvgSpeed}}{{else}}{{kmh $a.AvgSpeed}}{{end}}</dd></div>{{end}}
+  {{if has $a.AvgPower}}<div><dt>{{t "Avg power"}}</dt><dd>{{num $a.AvgPower 0}} W</dd></div>{{end}}
+  {{if has $a.NP}}<div><dt>{{t "Normalized power"}}</dt><dd>{{num $a.NP 0}} W</dd></div>{{end}}
+  {{if has $a.AvgHR}}<div><dt>{{t "Avg heart rate"}}</dt><dd>{{num $a.AvgHR 0}} bpm</dd></div>{{end}}
+  {{if has $a.AvgCadence}}<div><dt>{{t "Avg cadence"}}</dt><dd>{{num $a.AvgCadence 0}}</dd></div>{{end}}
+</dl>
+<details class="more">
+  <summary>{{t "More values"}}</summary>
+  <dl class="stats small">
+    <div><dt>{{t "Elapsed time"}}</dt><dd>{{dur $a.ElapsedTime}}</dd></div>
+    {{if has $a.Descent}}<div><dt>{{t "Descent"}}</dt><dd>{{meters $a.Descent}}</dd></div>{{end}}
+    {{if has $a.MaxSpeed}}<div><dt>{{t "Max speed"}}</dt><dd>{{kmh $a.MaxSpeed}}</dd></div>{{end}}
+    {{if has $a.MaxHR}}<div><dt>{{t "Max heart rate"}}</dt><dd>{{num $a.MaxHR 0}} bpm</dd></div>{{end}}
+    {{if has $a.MaxPower}}<div><dt>{{t "Max power"}}</dt><dd>{{num $a.MaxPower 0}} W</dd></div>{{end}}
+    {{if has $a.WorkKJ}}<div><dt>{{t "Work"}}</dt><dd>{{num $a.WorkKJ 0}} kJ</dd></div>{{end}}
+    {{if has $a.Calories}}<div><dt>{{t "Calories"}}</dt><dd>{{num $a.Calories 0}} kcal</dd></div>{{end}}
+    {{if has $a.AvgTemp}}<div><dt>{{t "Temperature"}}</dt><dd>{{num $a.AvgTemp 0}} °C</dd></div>{{end}}
+  </dl>
+</details>
+
+{{if $a.HasMap}}<div id="map" class="map"></div>{{end}}
+<div id="chart" class="chart"><div class="toggles" id="toggles"></div><div id="plot"></div><div id="tip" class="tip" hidden></div></div>
+
+{{if .Laps}}
+<section>
+  <h2>{{t "Laps"}}</h2>
+  <table class="laps">
+    <thead><tr><th>#</th><th>{{t "Distance"}}</th><th>{{t "Time"}}</th><th>{{if isRun $a.Sport}}{{t "Pace"}}{{else}}{{t "Speed"}}{{end}}</th></tr></thead>
+    <tbody>
+    {{range .Laps}}<tr><td>{{add .Index 1}}</td><td>{{km .Dist}}</td><td>{{dur .Timer}}</td><td>{{if gt .Timer 0.0}}{{if isRun $a.Sport}}{{pace (lapSpeed .)}}{{else}}{{kmh (lapSpeed .)}}{{end}}{{end}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+{{if .Edit}}
+<section class="card" id="edit">
+  <h2>{{t "Edit activity"}}</h2>
+  <form method="post" action="/activities/{{$a.ID}}" class="stack">
+    <label>{{t "Title"}}<input name="name" value="{{$a.Name}}" maxlength="200" required></label>
+    <label>{{t "Description"}}<textarea name="description" rows="4">{{$a.Description}}</textarea></label>
+    <div class="row">
+      <label>{{t "Sport"}}<select name="sport">{{range sports}}<option value="{{.}}" {{if eq . $a.Sport}}selected{{end}}>{{sport .}}</option>{{end}}</select></label>
+      <label class="check"><input type="checkbox" name="trainer" value="1" {{if $a.Trainer}}checked{{end}}> {{t "Indoor / trainer"}}</label>
+    </div>
+    <div class="row">
+      <button class="primary">{{t "Save"}}</button>
+      <a href="/activities/{{$a.ID}}">{{t "Cancel"}}</a>
+    </div>
+  </form>
+  <details class="danger">
+    <summary>{{t "Delete activity"}}</summary>
+    <form method="post" action="/activities/{{$a.ID}}/delete">
+      <p>{{t "The activity and its original file will be deleted for good."}}</p>
+      <button class="danger">{{t "Delete for good"}}</button>
+    </form>
+  </details>
+</section>
+{{end}}
+</article>
+{{end}}
+{{end}}
+{{define "here"}}/activities/{{.Data.A.ID}}{{end}}
+{{define "scripts"}}<script src="{{static "vendor/leaflet/leaflet.js"}}"></script><script src="{{static "activity.js"}}"></script>{{end}}
