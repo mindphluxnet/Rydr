@@ -181,7 +181,7 @@ Tokens; Import; Sprache; Passwort)
    - Diagramme ohne Bibliothek (`charts.js`), Farben farbenblind-geprüft, mit Tooltip und Tabellenansicht
    - nebenbei: Zwift schreibt Speichermüll als Gerätenamen in FIT-Dateien; der wird jetzt verworfen
      (`rydr reprocess` bereinigt den Bestand)
-   - noch offen aus §5: Rolle/virtuell getrennt filterbar, „zweitschnellste Hausrunde“ (braucht gleiche Strecken, M5)
+   - später nachgezogen: Rolle/virtuell getrennt filterbar (M6), „zweitschnellste Hausrunde“ (M5)
 5. ✅ **Auswertung II** (12.12.2026):
    - Belastung je Aktivität (100 = eine Stunde an der Schwelle): aus NP und der FTP des Tages, ohne Leistung
      aus dem Puls (gegen 90 % des Maximalpulses, Ruhepuls 60), sonst geschätzt aus Dauer und Sportart
@@ -196,8 +196,15 @@ Tokens; Import; Sprache; Passwort)
    - Abzeichen für Platz 1–3 auf Strecken und Segmenten
    - Heatmap aller Outdoor-Aktivitäten, nach Sportart und Jahr filterbar
    - mit dem echten Bestand: 11 Strecken, Analyse aller 149 Aktivitäten in 0,45 s
-6. **Veröffentlichungsreif:** README (Einrichtung mit Cloudflare Tunnel), Englisch und Deutsch, Backup-Anleitung,
-   Lizenz.
+6. ✅ **Veröffentlichungsreif** (12.12.2026):
+   - README auf Englisch und Deutsch (`README.de.md`): was Rydr kann, Einrichtung mit Cloudflare Tunnel Schritt für
+     Schritt, erste Schritte, Aktualisieren, Betrieb ohne Cloudflare; Konfiguration, Kommandozeile und API nur
+     englisch
+   - Sicherung und Wiederherstellung beschrieben und durchgespielt; `rydr backup` ersetzt jetzt eine ältere Kopie
+     (vorher scheiterte die nächtliche Sicherung ab der zweiten Nacht)
+   - Fehlermeldungen der Parser in der Sprache der Oberfläche (Upload und Strava-Import)
+   - „Fortschritt“ filtert zusätzlich nach draußen bzw. Rolle/virtuell
+   - Lizenz: AGPL-3.0, Leaflet unter BSD-2-Clause
 
 ## Offene Punkte
 
@@ -210,7 +217,6 @@ Tokens; Import; Sprache; Passwort)
 - Höhenmeter aus GPX und TCX: Die Schwelle ist an Strava abgeglichen (Median −0,2 %). Bei FIT übernimmt Rydr
   die Werte des Geräts.
 
-- Fehlermeldungen der Parser („track has no timestamps …“) sind noch englisch, auch in der deutschen Oberfläche.
 - Das Docker-Image ist noch nicht gebaut und getestet worden: Auf dem Mac gibt es kein Docker. Das statische
   Linux-Programm baut.
 

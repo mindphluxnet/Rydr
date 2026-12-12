@@ -7,50 +7,68 @@ followers, no kudos, no leaderboards.
 Rydr is a single Go binary with an SQLite database. It runs comfortably next to
 other services on a small home server.
 
-## Status
+*Deutsch: [README.de.md](README.de.md)*
 
-Early. Working today:
+## What it does
 
-- Account setup on first start, login (Argon2id, throttled after failed attempts)
-- Upload of FIT, GPX and TCX files (also gzip-compressed) in the browser or with `rydr import`
-- Strava account export import (activities, titles, descriptions, photos) in the browser – chunked and resumable,
-  so it works behind Cloudflare's 100 MB limit – or with `rydr import-strava`; the CSV may be in any language
-  and the import can be repeated
-- Photos: upload from the phone, EXIF orientation/time/position, scaled copies without metadata, gallery,
-  lightbox, photos on the map
-- Duplicate detection: the same file, or the same sport starting within a minute
-- Activity list with search and filter, and an overview with week, month and year totals and a weekly streak
-- Activity page with metrics, a map (Leaflet + OpenStreetMap), an elevation/heart rate/power/speed chart, laps,
-  editing, deleting and downloading the original file
-- Your own progress, compared only with yourself: power curve per year, best times over distances, badges for
-  new personal bests, time in power and heart rate zones (FTP and maximum heart rate are estimated unless you
-  enter them), weekly/monthly/yearly volume, a year comparison with an optional yearly goal, streaks and an
-  activity calendar
-- Training load, fitness, fatigue and form; FTP history from ramp or 20-minute tests and estimates
-- Routes you repeat are recognised by themselves; segments you mark on an activity's chart are found in all
-  activities; personal rankings only, no leaderboards; a heatmap of everything outdoors
-- A Strava-compatible API for apps (see below)
-- English and German, light and dark mode, usable on a phone
+- **Upload** FIT, GPX and TCX files (also gzip-compressed) in the browser, from the command line or from apps
+  through a Strava-compatible API. The original file is always kept, so everything can be recomputed when Rydr
+  gets better (`rydr reprocess`).
+- **Take over a Strava account export**: activities, titles, descriptions, photos and bikes. The CSV may be in
+  any language, the import can be repeated, and the browser uploads the ZIP in parts so it passes Cloudflare's
+  100 MB limit.
+- **Duplicates** are recognised (the same file, or the same sport starting within a minute), so during a
+  transition apps can upload to Strava and Rydr at the same time.
+- **Each activity**: map with photos, elevation/heart rate/power/speed/cadence chart, laps, time in zones, power
+  curve against your best of the previous 90 days, badges for personal bests; edit, download, join activities
+  recorded in parts.
+- **Progress, compared only with yourself**: power curve per year, best times over distances, weekly/monthly/yearly
+  volume, a year comparison with an optional goal, streaks and an activity calendar, training load, fitness and
+  form, FTP history. Filter by sport and by outdoors or trainer/virtual.
+- **Routes** you repeat are recognised by themselves; **segments** you mark on an activity's chart are found in
+  all activities; personal rankings only. A **heatmap** of everything outdoors.
+- **Bikes** with a default for new rides and kilometres per bike.
+- **Photos** from the phone: EXIF orientation, time and position (or the position on the track at that time),
+  scaled copies without metadata.
+- English and German (from the browser's language), light and dark mode, usable on a phone.
 
-Planned: release polish. See [PLAN.md](PLAN.md) (German).
+Not included, on purpose: followers, kudos, leaderboards, clubs, a mobile app.
 
 ## Running with Docker and a Cloudflare Tunnel
 
-1. In Cloudflare Zero Trust create a tunnel (*Networks → Tunnels*) and add a public hostname, e.g.
-   `rydr.example.org`, with the service `http://rydr:8080`. Copy the tunnel token.
-2. On the server:
+A Cloudflare Tunnel makes Rydr reachable at your own domain without opening a port on your router. You need a
+domain on Cloudflare (the free plan is enough) and a server with Docker.
+
+1. **Create the tunnel.** In the Cloudflare dashboard go to *Zero Trust → Networks → Tunnels*, create a tunnel
+   of type *Cloudflared* and choose *Docker* as the environment. Copy the token from the command it shows
+   (the long string after `--token`); you don't need to run that command.
+2. **Add a public hostname** to the tunnel, e.g. `rydr.example.org`, with service type `HTTP` and URL
+   `rydr:8080` (the container's name in `docker-compose.yml`).
+3. **Start Rydr** on the server:
 
    ```sh
    git clone <this repository> rydr && cd rydr
-   cp .env.example .env    # fill in RYDR_BASE_URL, RYDR_TIMEZONE, your uid/gid and the tunnel token
+   cp .env.example .env    # fill in RYDR_BASE_URL, RYDR_TIMEZONE, your uid/gid (id -u, id -g) and the token
    mkdir -p data
    docker compose up -d --build
    ```
 
-3. Open your hostname and create the account.
+4. **Create your account**: open your hostname. As long as there is no account, Rydr shows a setup page.
+   Do this right away, before anyone else finds the address.
 
-Uploads go through Cloudflare, which limits a request to 100 MB. Single
-activity files are far below that.
+Rydr has its own login, so don't put a Cloudflare Access policy in front of it: the apps' uploads and their
+OAuth sign-in could not pass it.
+
+**First steps:** under *Settings*, enter your FTP, weight and maximum heart rate if you know them (otherwise Rydr
+estimates FTP and maximum heart rate from your activities). Import your Strava export under *Upload → Strava
+import*, and register your apps under *Settings → Apps*.
+
+**Updating:** `git pull && docker compose up -d --build`. The database is migrated on start. After an update that
+improves the file parsers, `docker compose exec rydr /rydr reprocess` recomputes all activities.
+
+**Without Cloudflare:** remove the `cloudflared` service, publish port 8080 and put Rydr behind a reverse proxy
+with HTTPS. In `docker-compose.yml`, set `RYDR_CLIENT_IP_HEADER` to the header your proxy puts the client's
+address in (e.g. `X-Real-IP`), or remove it.
 
 ## Configuration
 
@@ -110,9 +128,39 @@ error such as `ride.fit duplicate of /activities/123`.
 
 ## Backup
 
-Everything lives in the data directory. Back it up as a whole; for a
-consistent database copy while Rydr is running, use
-`docker compose exec rydr /rydr backup /data/backup.db` first.
+Everything Rydr keeps lives in the data directory (`./data` next to `docker-compose.yml`):
+
+| | |
+|---|---|
+| `rydr.db` (+ `-wal`, `-shm`) | the database: activities, analyses, settings, accounts |
+| `originals/` | every uploaded file, unchanged |
+| `photos/` | the photos and their scaled copies |
+| `import/` | Strava exports waiting to be imported; not needed in a backup |
+
+Copying the database file while Rydr runs can catch it in the middle of a write. `rydr backup` writes a
+consistent copy instead, and replaces the previous copy only when the new one is complete. So back up in two
+steps, e.g. nightly with cron on the server:
+
+```sh
+cd /path/to/rydr
+docker compose exec -T rydr /rydr backup /data/backup.db
+rsync -a --delete --exclude import/ --exclude 'rydr.db*' data/ /mnt/backup/rydr/
+```
+
+`backup.db` is in that copy; the live database files are left out on purpose.
+
+**Restore:**
+
+```sh
+docker compose down
+cp -a /mnt/backup/rydr/. data/          # originals/, photos/ and backup.db
+mv data/backup.db data/rydr.db
+rm -f data/rydr.db-wal data/rydr.db-shm
+docker compose up -d
+```
+
+Even without a database backup no recording is lost: uploading the files in `originals/` again brings the
+activities back, though not their titles, descriptions, photos and bikes, which only the database holds.
 
 ## Development
 
