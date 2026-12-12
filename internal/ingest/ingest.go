@@ -198,6 +198,9 @@ func (in *Ingester) Reprocess(ctx context.Context, id int64) error {
 	sa := in.build(a)
 	sa.ID = id
 	sa.FileHash = hash
+	if sa.Device == "" {
+		sa.Device = old.Device // e.g. the name of the app that uploaded it
+	}
 	if err := in.Store.ReplaceComputed(ctx, sa, a.Samples, a.Laps); err != nil {
 		return err
 	}
