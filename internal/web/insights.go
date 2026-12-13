@@ -218,6 +218,7 @@ type badge struct {
 	Value    string
 	Year     int    // 0: all time
 	Kind     string // "", "route" or "segment": a place among all rides there
+	Now      int    // the place today; differs from Rank once later activities beat it
 	Activity *store.Activity
 }
 
@@ -234,15 +235,26 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 		year int
 	}{{store.Span{To: until}, 0}, {store.Span{From: year, To: until}, local.Year()}}
 
-	// place returns the first span (all time before the year) with a place on the podium.
-	place := func(rank func(store.Span) (int, int)) (int, int) {
+	// today widens a span of the time to the activities after it: all of them,
+	// or the rest of the year.
+	today := func(sp store.Span) store.Span {
+		sp.To = time.Time{}
+		if !sp.From.IsZero() {
+			sp.To = sp.From.AddDate(1, 0, 0)
+		}
+		return sp
+	}
+	// place returns the first span (all time before the year) with a place on
+	// the podium, and the place in that span today.
+	place := func(rank func(store.Span) (int, int)) (int, int, int) {
 		for _, x := range spans {
 			r, n := rank(x.sp)
 			if n >= minEfforts && r <= 3 {
-				return r, x.year
+				now, _ := rank(today(x.sp))
+				return r, x.year, now
 			}
 		}
-		return 0, 0
+		return 0, 0, 0
 	}
 
 	power, dist, err := s.store.ActivityBests(ctx, a.ID)
@@ -253,26 +265,26 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 		if !contains(analysis.KeyDurations, e.Key) {
 			continue
 		}
-		r, y := place(func(sp store.Span) (int, int) {
+		r, y, now := place(func(sp store.Span) (int, int) {
 			r, _ := s.store.PowerRank(ctx, e.Key, e.Value, sp)
 			n, _ := s.store.PowerRank(ctx, e.Key, -1, sp)
 			return r, n - 1
 		})
 		if r > 0 {
-			out = append(out, badge{Rank: r, What: durationLabel(e.Key), Value: watts(lang, e.Value), Year: y})
+			out = append(out, badge{Rank: r, What: durationLabel(e.Key), Value: watts(lang, e.Value), Year: y, Now: now})
 		}
 	}
 	family := track.Family(a.Sport)
 	if analysis.Outdoor(a) {
 		for _, e := range dist {
-			r, y := place(func(sp store.Span) (int, int) {
+			r, y, now := place(func(sp store.Span) (int, int) {
 				sp.Family, sp.Outdoor = family, true
 				r, _ := s.store.DistanceRank(ctx, e.Key, e.Value, sp)
 				n, _ := s.store.DistanceRank(ctx, e.Key, math.Inf(1), sp)
 				return r, n - 1
 			})
 			if r > 0 {
-				out = append(out, badge{Rank: r, What: distanceLabel(lang, e.Key), Value: effortText(lang, family, e.Key, e.Value), Year: y})
+				out = append(out, badge{Rank: r, What: distanceLabel(lang, e.Key), Value: effortText(lang, family, e.Key, e.Value), Year: y, Now: now})
 			}
 		}
 	}
@@ -297,7 +309,8 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 				if c.col == "distance" {
 					v = i18n.Number(lang, c.v/1000, 1) + " km"
 				}
-				out = append(out, badge{Rank: 1, What: i18n.T(lang, c.what), Value: v, Year: local.Year()})
+				now, _ := s.store.Rank(ctx, c.col, c.v, today(sp))
+				out = append(out, badge{Rank: 1, What: i18n.T(lang, c.what), Value: v, Year: local.Year(), Now: now})
 			}
 		}
 	}
@@ -305,18 +318,25 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 	if a.RouteID != 0 {
 		if rt, err := s.store.Route(ctx, a.RouteID); err == nil {
 			if acts, err := s.store.RouteActivities(ctx, a.RouteID); err == nil {
-				rank, n := 1, 0
+				rank, now, n := 1, 1, 0
 				for _, o := range acts {
-					if o.Start.After(a.Start) || math.IsNaN(o.MovingTime) {
+					if math.IsNaN(o.MovingTime) {
+						continue
+					}
+					faster := o.ID != a.ID && o.MovingTime < a.MovingTime
+					if faster {
+						now++
+					}
+					if o.Start.After(a.Start) {
 						continue
 					}
 					n++
-					if o.ID != a.ID && o.MovingTime < a.MovingTime {
+					if faster {
 						rank++
 					}
 				}
 				if n >= 3 && rank <= 3 {
-					out = append(out, badge{Rank: rank, What: rt.Name, Value: i18n.Duration(a.MovingTime), Kind: "route"})
+					out = append(out, badge{Rank: rank, What: rt.Name, Value: i18n.Duration(a.MovingTime), Kind: "route", Now: now})
 				}
 			}
 		}
@@ -331,8 +351,11 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 			if err != nil {
 				continue
 			}
-			rank, n, mine := 0, 0, 0
-			for _, o := range all {
+			rank, n, mine, now := 0, 0, 0, 0
+			for i, o := range all {
+				if o.ActivityID == a.ID && now == 0 {
+					now = i + 1
+				}
 				if o.When.After(a.Start) {
 					continue
 				}
@@ -351,7 +374,7 @@ func (s *Server) badges(ctx context.Context, lang string, a *store.Activity) []b
 						break
 					}
 				}
-				out = append(out, badge{Rank: rank, What: e.Name, Value: i18n.Duration(best), Kind: "segment"})
+				out = append(out, badge{Rank: rank, What: e.Name, Value: i18n.Duration(best), Kind: "segment", Now: now})
 			}
 		}
 	}
@@ -376,7 +399,7 @@ func contains(s []int, v int) bool {
 	return false
 }
 
-// freshBests are the first places of the last 30 days, newest first.
+// freshBests are the first places of the last 30 days that still stand, newest first.
 func (s *Server) freshBests(ctx context.Context, lang string) []badge {
 	list, _, err := s.store.Activities(ctx, store.Filter{After: time.Now().AddDate(0, 0, -30), Limit: 40})
 	if err != nil {
@@ -385,7 +408,7 @@ func (s *Server) freshBests(ctx context.Context, lang string) []badge {
 	var out []badge
 	for _, a := range list {
 		for _, b := range s.badges(ctx, lang, a) {
-			if b.Rank == 1 {
+			if b.Rank == 1 && b.Now == 1 {
 				out = append(out, b)
 			}
 		}

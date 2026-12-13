@@ -27,8 +27,8 @@
 
 {{define "recordCell"}}<td>{{if .ID}}<a href="/activities/{{.ID}}" title="{{.Title}}">{{.Value}}</a>{{if .Sub}} <span class="sub muted small">{{.Sub}}</span>{{end}}{{else}}<span class="muted">{{.Value}}</span>{{end}}</td>{{end}}
 
-{{define "badges"}}{{if .}}<ul class="badges">{{range .}}<li class="badge r{{.Rank}}"><span class="medal" aria-hidden="true">{{if eq .Rank 1}}🥇{{else if eq .Rank 2}}🥈{{else}}🥉{{end}}</span>
-  <span><strong>{{.What}}</strong> {{.Value}}<br><span class="muted small">{{if .Kind}}{{if eq .Rank 1}}{{t "Fastest time"}}{{else}}{{tf "Place %d" .Rank}}{{end}}{{else if eq .Rank 1}}{{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}{{else}}{{if .Year}}{{tf "Place %d in %d" .Rank .Year}}{{else}}{{tf "Place %d of all time" .Rank}}{{end}}{{end}}</span></span></li>{{end}}</ul>{{end}}{{end}}
+{{define "badges"}}{{if .}}<ul class="badges">{{range .}}<li class="badge r{{.Rank}}{{if ne .Now .Rank}} past{{end}}"{{if ne .Now .Rank}} title="{{tf "Today place %d" .Now}}"{{end}}><span class="medal" aria-hidden="true">{{if eq .Rank 1}}🥇{{else if eq .Rank 2}}🥈{{else}}🥉{{end}}</span>
+  <span><strong>{{.What}}</strong> {{.Value}}<br><span class="muted small">{{if ne .Now .Rank}}{{t "At the time:"}} {{end}}{{if .Kind}}{{if eq .Rank 1}}{{t "Fastest time"}}{{else}}{{tf "Place %d" .Rank}}{{end}}{{else if eq .Rank 1}}{{if .Year}}{{tf "Best of %d" .Year}}{{else}}{{t "Personal best"}}{{end}}{{else}}{{if .Year}}{{tf "Place %d in %d" .Rank .Year}}{{else}}{{tf "Place %d of all time" .Rank}}{{end}}{{end}}</span></span></li>{{end}}</ul>{{end}}{{end}}
 
 {{define "zones"}}<section class="card">
   <h2>{{.Title}}</h2>

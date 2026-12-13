@@ -371,6 +371,7 @@ main > section.card { margin-top: 1rem; }
 .badges { list-style: none; padding: 0; margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .6rem; }
 .badge { display: flex; gap: .55rem; align-items: center; padding: .45rem .8rem .45rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); line-height: 1.3; }
 .badge .medal { font-size: 1.4rem; }
+.badge.past .medal { opacity: .45; filter: grayscale(.6); }
 .badges.fresh { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 
 .goal { margin-top: .9rem; }

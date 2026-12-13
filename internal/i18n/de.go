@@ -221,6 +221,8 @@ var de = map[string]string{
 	"last 30 days":                    "letzte 30 Tage",
 	"Best of %d":                      "Bestwert %d",
 	"Personal best":                   "Persönliche Bestleistung",
+	"At the time:":                    "Damals:",
+	"Today place %d":                  "Heute Platz %d",
 	"Place %d in %d":                  "Platz %d in %d",
 	"Place %d of all time":            "Platz %d aller Zeiten",
 	"estimated":                       "geschätzt",
