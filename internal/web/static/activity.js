@@ -110,7 +110,10 @@
 
     // --- chart ---
     const useDist = s.dist && s.dist[n - 1] - s.dist[0] > 200;
-    const xs = useDist ? s.dist.map((d) => (d - s.dist[0]) / 1000) : s.time.map((t) => t);
+    // a missing distance keeps the previous one instead of falling back to 0 km
+    const d0 = useDist ? (s.dist.find((d) => d != null) ?? 0) : 0;
+    let prevX = 0;
+    const xs = useDist ? s.dist.map((d) => (prevX = d != null ? (d - d0) / 1000 : prevX)) : s.time.map((t) => t);
     const xFmt = useDist ? (v) => f1.format(v) + ' km' : clock;
     const w = Math.max(5, Math.round(n / 120));
     const chans = CH.filter((c) => s[c.k] && s[c.k].some((v) => v != null && v !== 0)).map((c) => ({
@@ -156,14 +159,21 @@
       else if (c.k !== 'temp') { lo = Math.min(lo, 0); }
       c.lo = lo; c.hi = hi;
       const Y = (v) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-      let d = '', pen = false;
+      // Gaps (null) split the line into runs; as an area each run is closed
+      // down to the baseline on its own, or the fill would cut across the chart.
+      let d = '', pen = false, first = 0, last = 0;
+      const close = () => {
+        if (area && pen) d += 'L' + X(xs[last]).toFixed(1) + ' ' + (H - PB) + 'L' + X(xs[first]).toFixed(1) + ' ' + (H - PB) + 'Z';
+      };
       for (let i = 0; i < n; i++) {
         const v = c.data[i];
-        if (v == null) { pen = false; continue; }
+        if (v == null) { close(); pen = false; continue; }
+        if (!pen) first = i;
         d += (pen ? 'L' : 'M') + X(xs[i]).toFixed(1) + ' ' + Y(v).toFixed(1);
         pen = true;
+        last = i;
       }
-      if (area && d) d += 'L' + X(xs[n - 1]).toFixed(1) + ' ' + (H - PB) + 'L' + X(xs[0]).toFixed(1) + ' ' + (H - PB) + 'Z';
+      close();
       return { d, Y };
     }
 
