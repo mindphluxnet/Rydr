@@ -28,6 +28,10 @@ Konfiguration, Kommandozeile und die Strava-kompatible API für Apps beschreibt 
 - **Räder** mit Standardrad für neue Fahrten und Kilometern je Rad.
 - **Fotos** vom Handy (JPEG, HEIC, PNG, WebP): Drehung, Zeit und Ort aus EXIF (sonst der Ort auf der Spur zur Aufnahmezeit),
   verkleinerte Fassungen ohne Metadaten.
+- **Als App installierbar**: Rydr lässt sich auf den Startbildschirm legen (Android: Chrome-Menü → *App
+  installieren*). Danach steht Rydr im Teilen-Menü: FIT-, GPX- oder TCX-Dateien aus jeder App teilen, oder Fotos aus
+  der Galerie. Fotos landen bei der Aktivität, die zur Aufnahmezeit lief, oder bei einer, die du auswählst. Teilen
+  braucht HTTPS (oder `localhost`).
 
 ## Einrichtung mit Docker und Cloudflare Tunnel
 

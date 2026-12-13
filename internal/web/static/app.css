@@ -165,7 +165,7 @@ label.check { display: flex; align-items: center; gap: .5rem; flex: 0 0 auto; mi
 .more summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
 .map { height: 400px; border-radius: var(--radius); border: 1px solid var(--line); margin: 1rem 0; z-index: 0; }
 .chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; margin: 1rem 0; }
-.chart[hidden] { display: none; }
+[hidden] { display: none !important; }
 .toggles { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .4rem; }
 .toggles button { padding: .2rem .7rem; font-size: .85rem; border-radius: 999px; }
 .toggles button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); }

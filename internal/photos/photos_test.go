@@ -244,3 +244,47 @@ func TestAddHEIC(t *testing.T) {
 		t.Error("left is not red")
 	}
 }
+
+func TestMatch(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	add := func(start time.Time, offset int, secs float64) *store.Activity {
+		a := &store.Activity{Start: start, UTCOffset: offset, Sport: "Ride", Name: "x", Source: "test"}
+		a.Summary.ElapsedTime = secs
+		id, err := st.InsertActivity(ctx, a, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.ID = id
+		return a
+	}
+	morning := add(time.Date(2026, 6, 1, 6, 0, 0, 0, time.UTC), 7200, 3600)  // 08:00–09:00 local
+	evening := add(time.Date(2026, 6, 1, 16, 0, 0, 0, time.UTC), 7200, 7200) // 18:00–20:00 local
+	svc := &Service{Store: st}
+	for _, c := range []struct {
+		date, offset string
+		want         *store.Activity
+	}{
+		{"2026:06:01 18:30:05", "+02:00", evening},
+		{"2026:06:01 18:30:05", "", evening}, // no zone: the activity's local time
+		{"2026:06:01 20:25:00", "+02:00", evening},
+		{"2026:06:01 07:45:00", "", morning},
+		{"2026:06:01 13:00:00", "+02:00", nil},
+		{"2026:06:02 18:30:05", "+02:00", nil},
+	} {
+		a, err := svc.Match(ctx, exifJPEG(t, 40, 30, 1, c.date, c.offset, math.NaN(), math.NaN()))
+		switch {
+		case c.want == nil && !errors.Is(err, ErrNoMatch):
+			t.Errorf("%s %s: want no match, got %v %v", c.date, c.offset, a, err)
+		case c.want != nil && (err != nil || a.ID != c.want.ID):
+			t.Errorf("%s %s: want %d, got %v %v", c.date, c.offset, c.want.ID, a, err)
+		}
+	}
+	if _, err := svc.Match(ctx, []byte("nope")); !errors.Is(err, ErrNotImage) {
+		t.Errorf("not an image: %v", err)
+	}
+}

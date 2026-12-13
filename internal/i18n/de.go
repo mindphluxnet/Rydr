@@ -411,4 +411,13 @@ var de = map[string]string{
 	"E-mountain bike":   "E-Mountainbike",
 	"Rides outdoors on this bike become this kind of ride; trainer and virtual rides stay as they are.": "Fahrten draußen mit diesem Rad werden als diese Art eingeordnet; Rollen- und virtuelle Fahrten bleiben, wie sie sind.",
 	"optional": "optional",
+
+	// sharing from the phone (installed web app)
+	"Shared with Rydr": "Mit Rydr geteilt",
+	"photo added":      "Foto hinzugefügt",
+	"Discard":          "Verwerfen",
+	"Add photos to":    "Fotos hinzufügen zu",
+	"the activity under way when they were taken":                                 "der Aktivität, die zur Aufnahmezeit lief",
+	"Nothing to upload. Share activity files or photos from another app to Rydr.": "Nichts zum Hochladen. Teile Aktivitätsdateien oder Fotos aus einer anderen App mit Rydr.",
+	"No activity at the time this photo was taken. Choose one above.":             "Zur Aufnahmezeit dieses Fotos lief keine Aktivität. Wähle oben eine aus.",
 }

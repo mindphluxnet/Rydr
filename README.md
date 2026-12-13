@@ -31,8 +31,11 @@ other services on a small home server.
 - **Photos** from the phone (JPEG, HEIC, PNG, WebP): EXIF orientation, time and position (or the position on the track at that time),
   scaled copies without metadata.
 - English and German (from the browser's language), light and dark mode, usable on a phone.
+- **Installable web app**: add Rydr to the home screen (on Android: Chrome menu → *Install app*). It then appears in
+  the share menu: share a FIT/GPX/TCX file from any app, or photos from the gallery. Photos go to the activity that
+  was under way when they were taken, or to one you choose. Sharing needs HTTPS (or `localhost`).
 
-Not included, on purpose: followers, kudos, leaderboards, clubs, a mobile app.
+Not included, on purpose: followers, kudos, leaderboards, clubs, a native mobile app.
 
 ## Running with Docker and a Cloudflare Tunnel
 

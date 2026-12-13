@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -70,26 +71,77 @@ func (s *Server) photoUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	data, ok := readPhoto(w, r)
+	if !ok {
+		return
+	}
+	p, dup, err := s.photos.Add(r.Context(), a, data, r.FormValue("caption"))
+	if err != nil {
+		replyPhotoError(w, lang, err)
+		return
+	}
+	replyJSON(w, http.StatusCreated, uploadResult{ID: p.ID, Duplicate: dup})
+}
+
+// photoShared adds a photo shared from the phone (see share.js). Without an
+// activity id it goes to the activity under way when it was taken. The reply
+// names the activity, not the photo.
+func (s *Server) photoShared(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.FromRequest(r)
+	data, ok := readPhoto(w, r)
+	if !ok {
+		return
+	}
+	var a *store.Activity
+	var err error
+	if id, _ := strconv.ParseInt(r.FormValue("activity"), 10, 64); id > 0 {
+		a, err = s.store.Activity(r.Context(), id)
+		if errors.Is(err, store.ErrNotFound) {
+			replyJSON(w, http.StatusNotFound, uploadResult{Error: i18n.T(lang, "Activity not found.")})
+			return
+		}
+	} else {
+		a, err = s.photos.Match(r.Context(), data)
+	}
+	if err != nil {
+		replyPhotoError(w, lang, err)
+		return
+	}
+	_, dup, err := s.photos.Add(r.Context(), a, data, "")
+	if err != nil {
+		replyPhotoError(w, lang, err)
+		return
+	}
+	replyJSON(w, http.StatusCreated, uploadResult{ID: a.ID, Name: a.Name, Duplicate: dup})
+}
+
+// readPhoto reads the uploaded photo of a form post; on failure it has replied.
+func readPhoto(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	lang := i18n.FromRequest(r)
 	r.Body = http.MaxBytesReader(w, r.Body, photos.MaxSize+1<<20)
 	f, _, err := r.FormFile("file")
 	if err != nil {
 		replyJSON(w, http.StatusBadRequest, uploadResult{Error: i18n.T(lang, "No file received.")})
-		return
+		return nil, false
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, photos.MaxSize+1))
 	if err != nil || len(data) > photos.MaxSize {
 		replyJSON(w, http.StatusRequestEntityTooLarge, uploadResult{Error: i18n.T(lang, "The file is too large.")})
-		return
+		return nil, false
 	}
-	p, dup, err := s.photos.Add(r.Context(), a, data, r.FormValue("caption"))
+	return data, true
+}
+
+func replyPhotoError(w http.ResponseWriter, lang string, err error) {
 	switch {
 	case errors.Is(err, photos.ErrNotImage):
 		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: i18n.T(lang, "This is not a JPEG, PNG, WebP or HEIC image.")})
-	case err != nil:
-		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: err.Error()})
+	case errors.Is(err, photos.ErrNoMatch):
+		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: i18n.T(lang, "No activity at the time this photo was taken. Choose one above.")})
 	default:
-		replyJSON(w, http.StatusCreated, uploadResult{ID: p.ID, Duplicate: dup})
+		log.Printf("photo: %v", err)
+		replyJSON(w, http.StatusUnprocessableEntity, uploadResult{Error: err.Error()})
 	}
 }
 

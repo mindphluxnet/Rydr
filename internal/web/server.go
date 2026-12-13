@@ -47,6 +47,8 @@ func New(cfg *config.Config, st *store.Store, in *ingest.Ingester, version strin
 func (s *Server) routes() {
 	m := s.mux
 	m.Handle("GET /static/", cacheStatic(staticFS()))
+	m.HandleFunc("GET /manifest.webmanifest", s.manifest)
+	m.HandleFunc("GET /sw.js", s.serviceWorker)
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 
 	m.HandleFunc("GET /setup", s.setupPage)
@@ -87,6 +89,9 @@ func (s *Server) routes() {
 	m.Handle("GET /heatmap.json", s.private(s.heatmapJSON))
 	m.Handle("GET /upload", s.private(s.uploadPage))
 	m.Handle("POST /upload", s.private(s.uploadFile))
+	m.Handle("GET /share", s.private(s.sharePage))
+	m.HandleFunc("POST /share", s.shareFallback)
+	m.Handle("POST /photos", s.private(s.photoShared))
 	m.Handle("GET /settings", s.private(s.settingsPage))
 	m.Handle("POST /settings/password", s.private(s.changePassword))
 	m.Handle("POST /settings/profile", s.private(s.saveProfile))

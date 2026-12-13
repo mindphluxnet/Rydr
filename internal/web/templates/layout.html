@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Title}}{{t .Title}} · {{end}}Rydr</title>
 <link rel="icon" href="{{static "icon.svg"}}" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{static "icon-180.png"}}">
+<meta name="theme-color" content="#0f766e">
 <link rel="stylesheet" href="{{static "app.css"}}">
 {{block "head" .}}{{end}}
 </head>
@@ -34,6 +37,7 @@
   </form>
   <span>Rydr {{.Version}}</span>
 </footer>
+<script src="{{static "pwa.js"}}" defer></script>
 {{block "scripts" .}}{{end}}
 </body>
 </html>

@@ -1,0 +1,23 @@
+{{define "here"}}/share{{end}}
+{{define "content"}}
+<h1>{{t "Shared with Rydr"}}</h1>
+<section class="card" id="share"
+         data-l-wait="{{t "waiting"}}" data-l-busy="{{t "uploading…"}}" data-l-new="{{t "imported"}}"
+         data-l-added="{{t "photo added"}}" data-l-dup="{{t "already there"}}" data-l-err="{{t "failed"}}">
+  <p id="share-empty" class="muted" hidden>{{t "Nothing to upload. Share activity files or photos from another app to Rydr."}}</p>
+  <div id="share-photos" hidden>
+    <div class="row">
+      <label>{{t "Add photos to"}}<select id="share-activity">
+        <option value="">{{t "the activity under way when they were taken"}}</option>
+        {{range .Data.Recent}}<option value="{{.ID}}">{{date .Local}} · {{.Name}}</option>{{end}}
+      </select></label>
+    </div>
+  </div>
+  <ul id="share-results" class="results"></ul>
+  <p class="actions">
+    <button id="share-go" class="primary" hidden>{{t "Upload"}}</button>
+    <button id="share-drop" hidden>{{t "Discard"}}</button>
+  </p>
+</section>
+{{end}}
+{{define "scripts"}}<script src="{{static "share.js"}}"></script>{{end}}

@@ -23,7 +23,7 @@ import (
 var assets embed.FS
 
 // pages are parsed together with layout.html, once per language.
-var pages = []string{"setup", "login", "dashboard", "activities", "activity", "progress", "routes", "route", "segments", "segment", "heatmap", "upload", "import", "settings", "authorize", "error"}
+var pages = []string{"setup", "login", "dashboard", "activities", "activity", "progress", "routes", "route", "segments", "segment", "heatmap", "upload", "share", "import", "settings", "authorize", "error"}
 
 type templates map[string]map[string]*template.Template // lang → page → template
 
@@ -76,6 +76,9 @@ func staticFS() http.Handler {
 	sub, _ := fs.Sub(assets, "static")
 	return http.StripPrefix("/static/", http.FileServerFS(sub))
 }
+
+// staticURL is the address of a static file, versioned for caching.
+func staticURL(p string) string { return "/static/" + path.Clean(p) + "?v=" + assetVersion }
 
 func funcs(lang string) template.FuncMap {
 	return template.FuncMap{
@@ -164,7 +167,7 @@ func funcs(lang string) template.FuncMap {
 			return math.Min(100, 100*a/b)
 		},
 		"lower":  strings.ToLower,
-		"static": func(p string) string { return "/static/" + path.Clean(p) + "?v=" + assetVersion },
+		"static": staticURL,
 	}
 }
 

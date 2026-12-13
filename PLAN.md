@@ -5,7 +5,8 @@ eigene Entwicklung sichtbar machen. Teil drei nach Hausrunde (Rolle) und Freewhe
 
 **Ja:** Upload und Import, Fotos, Auswertung jeder Aktivität, Fortschritt über Wochen und Jahre, Bestleistungen,
 eigene Strecken und Segmente, Streaks, Anbindung an Hausrunde und Freewheel.
-**Nein:** andere Menschen (Follower, Kudos, Bestenlisten, Clubs), eigene Handy-App, Profi-Kennzahlen um ihrer
+**Nein:** andere Menschen (Follower, Kudos, Bestenlisten, Clubs), eigene native Handy-App (stattdessen installierbare
+Web-App, siehe 8.), Profi-Kennzahlen um ihrer
 selbst willen. Wo Fachbegriffe nötig sind (FTP, Form), erklärt die Seite sie in einem Satz.
 
 ## 1. Betrieb
@@ -209,6 +210,15 @@ Tokens; Import; Sprache; Passwort)
    - Docker-Image auf dem Heimserver (Debian) gebaut und in Betrieb
    - danach: HEIC-Fotos (Drehung aus dem Container, Zeit und Ort aus EXIF); Zonen, Belastung aus dem Puls und
      W/kg nehmen max. Puls und Gewicht vom Tag der Aktivität
+7. ✅ **Installierbare Web-App** (13.12.2026), statt einer eigenen Android-App: Hausrunde und Freewheel sind über die
+   API schon angebunden, Intents brächten keinen Rückkanal (Status, Duplikat) und eine dritte App zum Pflegen.
+   - Manifest (`/manifest.webmanifest`) mit Icons und `share_target`, Service Worker `/sw.js`
+   - Teilen → Rydr: Der Service Worker legt die Dateien im Browser ab und öffnet `/share`; die Seite lädt
+     Aktivitätsdateien sofort hoch (eine allein öffnet danach die Aktivität), Fotos nach Bestätigung
+   - Fotos ohne Auswahl gehen an die Aktivität, die zur Aufnahmezeit lief (±30 min um Start und Ende; ohne Zone in
+     EXIF gilt die Ortszeit der Aktivität); passt keine, wählt man oben eine aus und lädt erneut
+   - Dateien, die scheitern, bleiben liegen, bis sie hochgeladen oder verworfen sind
+   - später denkbar, nur nativ möglich: Gewicht und Ruhepuls aus Health Connect
 
 ## Bekannte Grenzen
 
