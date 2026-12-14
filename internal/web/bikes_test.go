@@ -36,9 +36,9 @@ func TestBikes(t *testing.T) {
 	post(t, c, ts, "/setup", url.Values{"username": {"me"}, "password": {"correct horse"}, "password2": {"correct horse"}}, ts.URL)
 	ctx := context.Background()
 
-	upload := func(name string, start time.Time) int64 {
+	uploadAs := func(kind, name string, start time.Time) int64 {
 		var gpx strings.Builder
-		gpx.WriteString(`<gpx><trk><type>cycling</type><trkseg>`)
+		fmt.Fprintf(&gpx, `<gpx><trk><type>%s</type><trkseg>`, kind)
 		for i := range 300 {
 			fmt.Fprintf(&gpx, `<trkpt lat="%.6f" lon="8.8"><time>%s</time></trkpt>`, 52+float64(i)*0.00006, start.Add(time.Duration(i)*time.Second).Format(time.RFC3339))
 		}
@@ -63,6 +63,7 @@ func TestBikes(t *testing.T) {
 		}
 		return r.ID
 	}
+	upload := func(name string, start time.Time) int64 { return uploadAs("cycling", name, start) }
 	bikeOf := func(id int64) int64 {
 		a, err := st.Activity(ctx, id)
 		if err != nil {
@@ -72,6 +73,7 @@ func TestBikes(t *testing.T) {
 	}
 
 	old := upload("old.gpx", time.Date(2026, 5, 1, 7, 0, 0, 0, time.UTC))
+	indoor := uploadAs("VirtualRide", "indoor.gpx", time.Date(2026, 5, 2, 7, 0, 0, 0, time.UTC))
 	if bikeOf(old) != 0 {
 		t.Fatal("bike without any bike")
 	}
@@ -91,9 +93,15 @@ func TestBikes(t *testing.T) {
 	if bikeOf(old) != road {
 		t.Fatal("earlier ride not given the bike")
 	}
+	if bikeOf(indoor) != 0 {
+		t.Fatal("earlier trainer ride given the bike")
+	}
 	id := upload("new.gpx", time.Date(2026, 6, 1, 7, 0, 0, 0, time.UTC))
 	if bikeOf(id) != road {
 		t.Fatal("new ride without the default bike")
+	}
+	if id := uploadAs("VirtualRide", "trainer.gpx", time.Date(2026, 6, 2, 7, 0, 0, 0, time.UTC)); bikeOf(id) != 0 {
+		t.Fatal("new trainer ride given the default bike")
 	}
 
 	// change it under Edit

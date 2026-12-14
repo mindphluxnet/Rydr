@@ -25,7 +25,7 @@ Konfiguration, Kommandozeile und die Strava-kompatible API für Apps beschreibt 
   FTP-Verlauf. Filter nach Sportart und nach draußen oder Rolle/virtuell.
 - **Strecken**, die du öfter fährst, erkennt Rydr von selbst; **Segmente** markierst du im Diagramm einer
   Aktivität. Dazu eine **Heatmap** von allem, was du draußen gemacht hast.
-- **Räder** mit Standardrad für neue Fahrten und Kilometern je Rad.
+- **Räder** mit Standardrad für neue Fahrten draußen und Kilometern je Rad.
 - **Fotos** vom Handy (JPEG, HEIC, PNG, WebP): Drehung, Zeit und Ort aus EXIF (sonst der Ort auf der Spur zur Aufnahmezeit),
   verkleinerte Fassungen ohne Metadaten.
 - **Als App installierbar**: Rydr lässt sich auf den Startbildschirm legen (Android: Chrome-Menü → *App

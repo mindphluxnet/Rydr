@@ -166,13 +166,13 @@ func (s *Store) DeleteBike(ctx context.Context, id int64) error {
 	return nil
 }
 
-// DefaultBike returns the bike new rides get, 0 for none.
+// DefaultBike returns the bike new rides outdoors get, 0 for none.
 func (s *Store) DefaultBike(ctx context.Context) int64 {
 	id, _ := strconv.ParseInt(s.Setting(ctx, defaultBikeKey, ""), 10, 64)
 	return id
 }
 
-// SetDefaultBike sets the bike new rides get (0: none).
+// SetDefaultBike sets the bike new rides outdoors get (0: none).
 func (s *Store) SetDefaultBike(ctx context.Context, id int64) error {
 	v := ""
 	if id != 0 {
@@ -196,10 +196,10 @@ func (s *Store) SetActivityBike(ctx context.Context, activityID, bike int64, kin
 	return err
 }
 
-// AssignBikeToRides gives the bike to every ride that has none and returns how
-// many there were. Rides outdoors become the bike's kind of ride.
+// AssignBikeToRides gives the bike to every ride outdoors that has none and
+// returns how many there were. They become the bike's kind of ride.
 func (s *Store) AssignBikeToRides(ctx context.Context, bike int64) (int, error) {
-	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET bike_id = ?1, "+bikeSport+" WHERE bike_id IS NULL AND "+familyCond("ride"), bike)
+	res, err := s.DB.ExecContext(ctx, "UPDATE activities SET bike_id = ?1, "+bikeSport+" WHERE bike_id IS NULL AND "+outdoorRide+familyCond("ride"), bike)
 	if err != nil {
 		return 0, err
 	}

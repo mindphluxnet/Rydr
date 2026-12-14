@@ -27,7 +27,7 @@ other services on a small home server.
   form, FTP history. Filter by sport and by outdoors or trainer/virtual.
 - **Routes** you repeat are recognised by themselves; **segments** you mark on an activity's chart are found in
   all activities; personal rankings only. A **heatmap** of everything outdoors.
-- **Bikes** with a default for new rides and kilometres per bike.
+- **Bikes** with a default for new rides outdoors and kilometres per bike.
 - **Photos** from the phone (JPEG, HEIC, PNG, WebP): EXIF orientation, time and position (or the position on the track at that time),
   scaled copies without metadata.
 - English and German (from the browser's language), light and dark mode, usable on a phone.

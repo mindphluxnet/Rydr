@@ -94,9 +94,11 @@ func (in *Ingester) Import(ctx context.Context, data []byte, o Options) (Result,
 	}
 	sa.FileFormat = format
 	sa.FileHash = hash
-	if track.Family(sa.Sport) == "ride" && sa.Source != "strava" {
-		sa.BikeID = in.Store.DefaultBike(ctx) // rides from the past (Strava import) keep none
-		if b, err := in.Store.Bike(ctx, sa.BikeID); err == nil && b.Sport != "" && analysis.Outdoor(sa) {
+	// The default bike is for rides outdoors: on a trainer it is not ridden,
+	// and rides from the past (Strava import) keep none.
+	if track.Family(sa.Sport) == "ride" && sa.Source != "strava" && analysis.Outdoor(sa) {
+		sa.BikeID = in.Store.DefaultBike(ctx)
+		if b, err := in.Store.Bike(ctx, sa.BikeID); err == nil && b.Sport != "" {
 			sa.Sport = b.Sport // outdoors, the kind of bike says what kind of ride it was
 		}
 	}

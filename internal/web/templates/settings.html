@@ -6,7 +6,7 @@
 {{with .Data}}
 <section class="card" id="bikes">
   <h2>{{t "Bikes"}}</h2>
-  <p class="muted">{{t "New rides get the default bike; under Edit you can change it for each activity. The kilometres help you keep to service intervals."}}</p>
+  <p class="muted">{{t "New rides outdoors get the default bike, rides on the trainer none; under Edit you can change it for each activity. The kilometres help you keep to service intervals."}}</p>
   {{if .BikeErr}}<p class="error" role="alert">{{t .BikeErr}}</p>{{end}}
   {{if .Bikes}}
   <ul class="files bikes">
@@ -40,7 +40,7 @@
           <button class="primary">{{t "Save"}}</button>
         </form>
         <form method="post" action="/settings/bikes/{{.ID}}/assign" class="row">
-          <button>{{t "Give it to all rides without a bike"}}</button>
+          <button>{{t "Give it to all rides outdoors without a bike"}}</button>
         </form>
         <form method="post" action="/settings/bikes/{{.ID}}/delete">
           <button class="link danger-link">{{t "Delete bike"}}</button> <span class="muted small">{{t "Its activities are kept, without a bike."}}</span>
@@ -61,8 +61,8 @@
             </select></label>
         <label>{{t "Ridden before"}} <small class="muted">(km, {{t "optional"}})</small><input name="start_km" inputmode="decimal"></label>
       </div>
-      <label class="check"><input type="checkbox" name="default" value="1" {{if not .Bikes}}checked{{end}}> {{t "Default bike for new rides"}}</label>
-      <label class="check"><input type="checkbox" name="assign" value="1"> {{t "Give it to all earlier rides without a bike"}}</label>
+      <label class="check"><input type="checkbox" name="default" value="1" {{if not .Bikes}}checked{{end}}> {{t "Default bike for new rides outdoors"}}</label>
+      <label class="check"><input type="checkbox" name="assign" value="1"> {{t "Give it to all earlier rides outdoors without a bike"}}</label>
       <button class="primary">{{t "Add"}}</button>
     </form>
   </details>
